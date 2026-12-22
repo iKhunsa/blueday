@@ -219,7 +219,11 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   const ojos = new Vector3(0, ALTURA_OJOS, 7.5);
   const manoJugador = caminante ? brazo(camara) : null;
   /** Un gesto en curso: la cámara se asoma y la mano hace algo. */
-  type Escena = { inicio: number; dura: number; ojo: Vector3; centro: Vector3; paso: (t: number) => void; fin?: () => void };
+  type Escena = {
+    inicio: number; dura: number; ojo: Vector3; centro: Vector3; paso: (t: number) => void; fin?: () => void;
+    /** Segundo en el que se detiene hasta que se suelte. */
+    sostener?: number;
+  };
   let escenaActual: Escena | null = null;
   const yo = caminante ? personaje() : null;
   // Quien llama a la puerta, con su gorro y el regalo en las manos.
@@ -873,16 +877,19 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     camara.position.y = Math.max(0.5, Math.min(6.9, camara.position.y));
   }
 
+  function terminarEscena() {
+    const e = escenaActual;
+    escenaActual = null;
+    manoJugador?.ocultar();
+    manoIzquierda?.ocultar();
+    e?.fin?.();
+  }
+
   function actuarEscena() {
     const e = escenaActual!;
+    if (e.sostener !== undefined) e.inicio = Math.max(e.inicio, performance.now() - e.sostener * 1000);
     const t = (performance.now() - e.inicio) / 1000;
-    if (t >= e.dura || !manoJugador) {
-      escenaActual = null;
-      manoJugador?.ocultar();
-      manoIzquierda?.ocultar();
-      e.fin?.();
-      return;
-    }
+    if (t >= e.dura || !manoJugador) return terminarEscena();
     const mira = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(e.ojo, e.centro, camara.up));
     const peso = suavizar(t / 0.8) * suavizar((e.dura - t) / 0.8);
     camara.position.lerp(e.ojo, peso);
@@ -1066,42 +1073,48 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   const ponerFrases = (dias: Dia[]) => void (frases = dias);
   /** Saca el libro tocado, lo abre entre las manos, pasa una hoja y lo devuelve. */
   function leerLibro(numero: number, total: number) {
-    // El lomo tocado desaparece del estante mientras se lee.
-    const lomos = toqueLibro.objeto instanceof InstancedMesh ? toqueLibro.objeto : null;
-    const n = toqueLibro.instancia;
+    // Pasar de un libro a otro: el anterior vuelve a su sitio de inmediato.
+    const seguido = leyendo;
+    if (seguido) terminarEscena();
+    // El lomo de ese libro, que desaparece del estante mientras se lee.
+    let lomos: InstancedMesh | null = null, n = -1;
+    fondo!.grupo.traverse((o) => {
+      const orden = o.userData.orden as number[] | undefined;
+      if (o instanceof InstancedMesh && orden?.includes(numero)) [lomos, n] = [o, orden.indexOf(numero)];
+    });
+    if (!lomos) return;
+    const estante = lomos as InstancedMesh;
     const original = new Matrix4();
-    let color = "#8a171d";
-    if (lomos && n !== undefined) {
-      lomos.getMatrixAt(n, original);
-      color = `#${(lomos.material as MeshStandardMaterial).color.getHexString()}`;
-      lomos.setMatrixAt(n, new Matrix4().makeScale(0, 0, 0));
-      lomos.instanceMatrix.needsUpdate = true;
-    }
-    const sitio = puntoTocado.clone();
+    estante.getMatrixAt(n, original);
+    const color = `#${(estante.material as MeshStandardMaterial).color.getHexString()}`;
+    estante.setMatrixAt(n, new Matrix4().makeScale(0, 0, 0));
+    estante.instanceMatrix.needsUpdate = true;
+    estante.updateWorldMatrix(true, false);
+    const sitio = new Vector3().setFromMatrixPosition(original).applyMatrix4(estante.matrixWorld);
     const dias = tomoDe(frases, numero, total);
     const tomo = libro(color, [
       { titulo: `Libro ${numero + 1}`, texto: dias.length ? rango(dias) : "" },
       ...dias.map((d) => ({ titulo: d.fechaLarga, texto: d.texto })),
     ]);
     escena.add(tomo.grupo);
-    const ojo = asomarse(sitio, 1.5, 0.25, new Vector3(-1, 0, 0));
-    const enAlto = sitio.clone().lerp(ojo, 0.55);
-    enAlto.y = ojo.y - 0.28;
+    // El mismo punto de lectura para todos: así no salta la vista al cambiar.
+    const ojo = new Vector3(4.6, 2.9, 2.2), enAlto = new Vector3(5.28, 2.6, 2.2);
     const deFrente = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(ojo, enAlto, camara.up));
     const enEstante = new Quaternion().setFromEuler(new Euler(0, -Math.PI / 2, 0));
     let pasada = false;
+    leyendo = true;
     actuar({
       dura: 7.5, centro: enAlto.clone(), ojo,
+      // Abierto, se queda entre las manos hasta que se cierre el lector.
+      sostener: 5,
       paso(t) {
         const fuera = suavizar((t - 0.5) / 1) * suavizar((7.2 - t) / 1);
         const abierto = suavizar((t - 1.5) / 0.8) * suavizar((6.2 - t) / 0.7);
-        const hoja = suavizar((t - 3.8) / 0.9);
         tomo.grupo.position.lerpVectors(sitio, enAlto, fuera);
         tomo.grupo.quaternion.slerpQuaternions(enEstante, deFrente, fuera);
-        // Reclinado hacia atrás para leerlo.
         tomo.grupo.rotateX(-0.35 * fuera);
-        tomo.abrir(abierto, hoja);
-        if (!pasada && t > 3.8) {
+        tomo.abrir(abierto, suavizar((t - 3.3) / 0.9));
+        if (!pasada && t > 3.3) {
           pasada = true;
           alPasarPagina?.();
         }
@@ -1111,15 +1124,23 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         manoIzquierda!.mover(tomo.grupo.localToWorld(new Vector3(-0.2 * abierto - 0.05, -0.19, -0.04)), cerca, false);
       },
       fin() {
+        leyendo = false;
         escena.remove(tomo.grupo);
         liberar(tomo.grupo);
-        if (lomos && n !== undefined) {
-          lomos.setMatrixAt(n, original);
-          lomos.instanceMatrix.needsUpdate = true;
-        }
+        estante.setMatrixAt(n, original);
+        estante.instanceMatrix.needsUpdate = true;
       },
     });
+    // Viniendo de otro libro, la vista ya estaba asomada.
+    if (seguido) escenaActual!.inicio -= 800;
   }
+  let leyendo = false;
+  /** Se cerró el lector: el libro se cierra y vuelve a la estantería. */
+  const cerrarLibro = () => {
+    if (!leyendo || !escenaActual) return;
+    escenaActual.sostener = undefined;
+    escenaActual.inicio = Math.min(escenaActual.inicio, performance.now() - 5000);
+  };
   let alPasarPagina: (() => void) | null = null;
   const conPagina = (sonar: () => void) => void (alPasarPagina = sonar);
 
@@ -1332,7 +1353,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
   const ramaDe = (id: string) => objetos.get(id)?.colocacion?.anclaje.id;
 
-  return { actualizar, localizar, tocar, usar, sentarse, abrirRegalo, despedirSanta, ponerFrases, conVisita, conTalla, conRegalo, conPagina, encenderTele, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
+  return { actualizar, localizar, tocar, usar, sentarse, abrirRegalo, despedirSanta, ponerFrases, leerLibro, cerrarLibro, conVisita, conTalla, conRegalo, conPagina, encenderTele, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
 }
 
 export type Motor = ReturnType<typeof crearMotor>;

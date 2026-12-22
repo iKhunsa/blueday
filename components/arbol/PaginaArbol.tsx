@@ -7,6 +7,7 @@ import { regaloDeVisita } from "@/lib/arbol/acciones";
 import { CINE_INICIAL } from "@/lib/arbol/cine";
 import Casetes from "./Casetes";
 import Cine from "./Cine";
+import BotonPantalla from "./BotonPantalla";
 import Editor from "./Editor";
 import Entrada from "./Entrada";
 import Recorrido from "./Recorrido";
@@ -65,6 +66,7 @@ export default function PaginaArbol() {
           {listo && <button onClick={() => (hayPelicula && oculta !== null ? setOculta(null) : setCasetes(true))} className="boton-arbol">
             {hayPelicula && oculta !== null ? "📺 Ver película" : "📼 Casetes"}
           </button>}
+          <BotonPantalla />
           <p role="status" className="w-24 text-right text-xs text-[var(--texto-suave)]">{AVISOS[conexion]}</p>
         </header>
         {conexion === "sin-sesion" ? (

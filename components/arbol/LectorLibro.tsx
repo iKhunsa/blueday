@@ -3,20 +3,31 @@
 import { useEffect, useRef, useState } from "react";
 import { rango, tomoDe, type Dia } from "@/lib/arbol/libros";
 
-type Props = { dias: Dia[]; numero: number; total: number; alCerrar: () => void; alPasar: () => void };
+type Props = {
+  dias: Dia[];
+  numero: number;
+  total: number;
+  /** Abrir por la última página: se viene del libro siguiente. */
+  desdeElFinal?: boolean;
+  alCerrar: () => void;
+  alPasar: () => void;
+  alOtroLibro: (numero: number, desdeElFinal: boolean) => void;
+};
 
 /** El libro abierto: un día por página, en orden. */
-export default function LectorLibro({ dias, numero, total, alCerrar, alPasar }: Props) {
+export default function LectorLibro({ dias, numero, total, desdeElFinal, alCerrar, alPasar, alOtroLibro }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const tomo = tomoDe(dias, numero, total);
-  const [pagina, setPagina] = useState(0);
+  const [pagina, setPagina] = useState(desdeElFinal ? Math.max(0, tomo.length - 1) : 0);
   const dia = tomo[pagina];
   useEffect(() => dialogo.current?.showModal(), []);
 
-  const ir = (salto: number) => {
-    const destino = Math.max(0, Math.min(tomo.length - 1, pagina + salto));
-    if (destino === pagina) return;
-    setPagina(destino);
+  const primera = pagina === 0, ultima = pagina >= tomo.length - 1;
+  /** Un día adelante o atrás; al acabarse el libro, se coge el de al lado. */
+  const ir = (salto: 1 | -1) => {
+    if (salto === 1 && ultima) return numero + 1 < total ? alOtroLibro(numero + 1, false) : undefined;
+    if (salto === -1 && primera) return numero > 0 ? alOtroLibro(numero - 1, true) : undefined;
+    setPagina(pagina + salto);
     alPasar();
   };
 
@@ -45,12 +56,12 @@ export default function LectorLibro({ dias, numero, total, alCerrar, alPasar }: 
           <p className="min-h-48 text-center">Este libro todavía está en blanco.</p>
         )}
         <div className="flex items-center justify-between gap-2">
-          <button className="min-h-11 rounded-full border border-[#8a6a42] px-4 disabled:opacity-35" disabled={pagina === 0} onClick={() => ir(-1)}>
-            ← Anterior
+          <button className="min-h-11 rounded-full border border-[#8a6a42] px-4 disabled:opacity-35" disabled={primera && numero === 0} onClick={() => ir(-1)}>
+            {primera && numero > 0 ? "← Libro anterior" : "← Día anterior"}
           </button>
           <span className="text-xs tabular-nums">{pagina + 1} / {tomo.length || 1}</span>
-          <button className="min-h-11 rounded-full border border-[#8a6a42] px-4 disabled:opacity-35" disabled={pagina >= tomo.length - 1} onClick={() => ir(1)}>
-            Siguiente →
+          <button className="min-h-11 rounded-full border border-[#8a6a42] px-4 disabled:opacity-35" disabled={ultima && numero + 1 >= total} onClick={() => ir(1)}>
+            {ultima && numero + 1 < total ? "Libro siguiente →" : "Día siguiente →"}
           </button>
         </div>
         <button className="min-h-11 rounded-full bg-[#5b3a26] text-[#f4ead4]" onClick={() => dialogo.current?.close()}>Cerrar el libro</button>

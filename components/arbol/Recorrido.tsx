@@ -1,7 +1,7 @@
 "use client";
 
 // El lugar en primera persona, a pantalla completa: se camina y se mira, no se edita.
-import { useEffect, useRef, useState, type PointerEvent as EventoPuntero } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as EventoPuntero } from "react";
 import type { Paso } from "@/lib/arbol/caminar";
 import { REGALOS, type Estado } from "@/lib/arbol/estado";
 import { crearCaminante, crearMotor, girarVista, levantarse, saltar, type Motor } from "./motor/motor";
@@ -13,6 +13,7 @@ import {
 import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS, type Animacion } from "@/lib/arbol/animacion";
 import CuadroFoto from "./CuadroFoto";
 import LectorLibro from "./LectorLibro";
+import BotonPantalla from "./BotonPantalla";
 import type { Dia } from "@/lib/arbol/libros";
 import PapaNoel from "./PapaNoel";
 import { acercarRadio, pausarRadio, silenciarRadio } from "@/lib/arbol/radio";
@@ -61,7 +62,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   const [cuadro, setCuadro] = useState<string | null>(null);
   const [noel, setNoel] = useState(false);
   const [regalo, setRegalo] = useState<string | null>(null);
-  const [lectura, setLectura] = useState<{ numero: number; total: number } | null>(null);
+  const [lectura, setLectura] = useState<{ numero: number; total: number; desdeElFinal?: boolean } | null>(null);
   const [frases, setFrases] = useState<Dia[]>([]);
   const [tercera, setTercera] = useState(false);
   const [sonido, setSonido] = useState(() => !estaCallado());
@@ -87,12 +88,17 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   }, [caminante]);
 
   // Las frases de cada día, para llenar los libros.
-  useEffect(() => {
-    fetch("/api/arbol/libros")
-      .then((r) => (r.ok ? r.json() : []))
-      .then(setFrases)
-      .catch((error) => console.error("No se pudieron traer las frases:", error));
+  const cargarFrases = useCallback(async () => {
+    try {
+      const respuesta = await fetch("/api/arbol/libros", { cache: "no-store" });
+      if (respuesta.ok) setFrases(await respuesta.json());
+    } catch (error) {
+      console.error("No se pudieron traer las frases:", error);
+    }
   }, []);
+  useEffect(() => {
+    void cargarFrases();
+  }, [cargarFrases]);
   useEffect(() => {
     motor?.ponerFrases(frases);
   }, [motor, frases]);
@@ -279,6 +285,8 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         if (tomo) {
           madera();
           window.setTimeout(pagina, 1700);
+          // Si antes falló la carga, se reintenta al abrir un libro.
+          if (!frases.length) void cargarFrases();
           // Primero se saca y se abre; después se lee con calma.
           window.setTimeout(() => setLectura(tomo), 3200);
         }
@@ -333,6 +341,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       <button onClick={() => dialogo.current?.close()} className="boton-arbol absolute left-4 top-[calc(env(safe-area-inset-top)+1rem)]">
         ← Salir
       </button>
+      <BotonPantalla className="absolute left-32 top-[calc(env(safe-area-inset-top)+1rem)]" />
       <button onClick={alPulsarLuz} aria-pressed={estado.config.luz !== false}
         className="boton-arbol absolute bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-4">
         💡 Luz
@@ -430,7 +439,24 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
           alCerrar={() => setRegalo(null)}
         />
       )}
-      {lectura && <LectorLibro dias={frases} {...lectura} alPasar={pagina} alCerrar={() => setLectura(null)} />}
+      {lectura && (
+        <LectorLibro
+          dias={frases}
+          {...lectura}
+          alPasar={pagina}
+          alCerrar={() => {
+            motor?.cerrarLibro();
+            setLectura(null);
+          }}
+          alOtroLibro={(numero, desdeElFinal) => {
+            const { total } = lectura;
+            setLectura(null);
+            motor?.leerLibro(numero, total);
+            madera();
+            window.setTimeout(() => setLectura({ numero, total, desdeElFinal }), 2700);
+          }}
+        />
+      )}
       {cuadro !== null && (
         <CuadroFoto
           titulo="🖼️ Cuadro"
