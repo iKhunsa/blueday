@@ -266,3 +266,13 @@ La auditoría midió 49 FPS con la versión anterior, pero con otra decoración:
 
 Pendiente antes de publicar: `npm run build` con el servidor de desarrollo parado y prueba en un
 teléfono real.
+
+### Secretos del recorrido (añadidos después)
+
+- Tocar una planta: cuatro duendes entran por la puerta, bailan y se van.
+- Tocar el muñeco del sofá: un ladrón de regalos (personaje propio) sale tras el árbol, se lleva un
+  regalo y huye; el regalo reaparece a los pocos segundos. No cambia nada guardado.
+- Las tres ventanas, abiertas, dejan salir saltando. Fuera hay pueblo en los 360 grados y nieve.
+- Trineo: aparece un reno gigante y se vuela en tercera persona (mirar para subir y bajar, W/S
+  velocidad, A/D virar, E o tocar la nieve para aterrizar).
+- Shift para correr. Radio con siete canciones y modo aleatorio.

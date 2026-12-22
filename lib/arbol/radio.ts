@@ -3,9 +3,9 @@
 // public/musica/lista.json.
 
 export type Pista = { titulo: string; archivo: string };
-export type Radio = { pistas: Pista[]; indice: number; sonando: boolean; volumen: number };
+export type Radio = { pistas: Pista[]; indice: number; sonando: boolean; volumen: number; aleatorio: boolean };
 
-let estado: Radio = { pistas: [], indice: 0, sonando: false, volumen: 0.6 };
+let estado: Radio = { pistas: [], indice: 0, sonando: false, volumen: 0.6, aleatorio: false };
 let audio: HTMLAudioElement | null = null;
 /** Atenuación por distancia y silencio general, aparte del volumen elegido. */
 let cercania = 1;
@@ -49,8 +49,14 @@ export function elegirPista(indice: number) {
   r.play().catch((error) => console.error("No se pudo poner la canción:", error));
 }
 
-export const cambiarPista = (salto: number) =>
-  elegirPista((estado.indice + salto + estado.pistas.length) % estado.pistas.length);
+/** En aleatorio salta a cualquier otra; si no, a la de al lado. */
+export function cambiarPista(salto: number) {
+  const n = estado.pistas.length;
+  const paso = estado.aleatorio && n > 1 ? 1 + Math.floor(Math.random() * (n - 1)) : salto;
+  elegirPista((estado.indice + paso + n) % n);
+}
+
+export const alternarAleatorio = () => publicar({ aleatorio: !estado.aleatorio });
 
 export function alternarRadio() {
   const r = reproductor();

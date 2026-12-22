@@ -302,14 +302,6 @@ const buzon = () => modelo("buzon", 0.05, () => [
   { f: elipsoide([0, cm(119), 0], [cm(11), cm(6), cm(24)]), c: nieve, m: "nieve" },
 ]);
 
-const trineo = () => modelo("trineo", 0.055, () => [
-  ...[-1, 0, 1].map((n) => bloque([n * cm(14), cm(26), 0], [cm(5.5), cm(3), cm(52)], "#8a2b22", "satinado")),
-  ...[-1, 1].flatMap((s): Parte[] => [
-    { f: tubo([[s * cm(22), cm(4), -cm(55)], [s * cm(22), cm(4), cm(45)], [s * cm(22), cm(12), cm(66)], [s * cm(22), cm(28), cm(62)]], cm(3)), c: "#c6a15b", m: "metal" },
-    ...[-cm(32), cm(28)].map((z) => bloque([s * cm(22), cm(14), z], [cm(2.5), cm(11), cm(3)], "#43251f")),
-  ]),
-]);
-
 const lena = () => modelo("lena", 0.05, () => Array.from({ length: 27 }, (_, i): Parte[] => {
   const fila = Math.floor(i / 9), x = (i % 9) * cm(19) + (fila % 2) * cm(9), y = cm(10) + fila * cm(17);
   return [
@@ -385,9 +377,9 @@ function llanura(): Mesh {
   return new Mesh(geo, conColor);
 }
 
-/** Un punto del anillo que se ve desde las ventanas (detrás y a la izquierda). */
+/** Un punto del anillo que rodea la casa. */
 function alrededor(i: number, semilla: number, cerca_: number, lejos: number) {
-  const a = Math.PI * (0.8 + ruido(i, semilla, 1) * 1.15);
+  const a = Math.PI * 2 * ruido(i, semilla, 1);
   const r = cerca_ + Math.sqrt(ruido(i, semilla, 2)) * (lejos - cerca_);
   return { x: Math.sin(a) * r, z: Math.cos(a) * r, r };
 }
@@ -405,11 +397,19 @@ const CASAS: { p: Vec3; giro: number; tono: 0 | 1 | 2 }[] = [
   { p: [31, SUELO, -66], giro: -0.65, tono: 1 },
 ];
 
-/** Nada crece pegado a la sala, sobre el camino ni dentro de una casa. */
+/** El resto del pueblo, por los otros lados; cada casa mira hacia la nuestra. */
+const MAS_CASAS = ([
+  [38, -16, 1], [42, 16, 2], [33, 46, 0], [4, 58, 1], [-27, 44, 2], [-50, 46, 0], [62, -44, 2], [66, 30, 1], [20, 84, 2], [-70, 8, 1],
+] as const).map(([x, z, tono]) => ({ p: [x, SUELO, z] as Vec3, giro: Math.atan2(-x, -z), tono }));
+const PUEBLO = [...CASAS, ...MAS_CASAS];
+
+/** Nada crece pegado a la sala (ni ante la puerta), sobre los caminos ni dentro de una casa. */
 const despejado = (x: number, z: number, margen: number) =>
-  (z < MURO_FONDO - margen || x < MURO_LADO - margen) &&
-  Math.abs(x - camino(z)) > margen * 0.6 + 2 &&
-  CASAS.every((c) => Math.hypot(x - c.p[0], z - c.p[2]) > margen + 8);
+  (x < MURO_LADO - margen || x > 7 + margen || z < MURO_FONDO - margen || z > 11 + margen) &&
+  !(Math.abs(x) < 12 + margen && z > 0 && z < 26) &&
+  !(z > 11 && Math.abs(x - 3.2) < margen * 0.6 + 2) &&
+  Math.abs(x - camino(z)) > (z < MURO_FONDO ? margen * 0.6 + 2 : 0) &&
+  PUEBLO.every((c) => Math.hypot(x - c.p[0], z - c.p[2]) > margen + 8);
 
 function sembrar(n: number, semilla: number, cerca_: number, lejos: number, margen: number, escala: (i: number) => Vec3 | number): Sitio[] {
   const sitios: Sitio[] = [];
@@ -421,8 +421,8 @@ function sembrar(n: number, semilla: number, cerca_: number, lejos: number, marg
 }
 
 function paisaje(): Group {
-  const picos = Array.from({ length: 16 }, (_, i): Sitio & { v: number } => {
-    const a = Math.PI * (0.62 + (i / 16) * 1.55), r = 165 + ruido(i, 3, 3) * 45;
+  const picos = Array.from({ length: 27 }, (_, i): Sitio & { v: number } => {
+    const a = Math.PI * (0.62 + (i / 27) * 2), r = 165 + ruido(i, 3, 3) * 45;
     return {
       v: i % 3, p: [Math.sin(a) * r, SUELO, Math.cos(a) * r], giro: a,
       e: 0.75 + ruido(i, 5, 5) * 0.7, niebla: 0.15,
@@ -433,15 +433,15 @@ function paisaje(): Group {
     llanura(),
     ...[0, 1, 2].map((v) => copias(montana(v), picos.filter((p) => p.v === v))),
     // Pinos detallados cerca; la misma silueta en vóxel grueso para el bosque del fondo.
-    ...[0, 1, 2].map((v) => copias(pino(v, 0.17), sembrar(20, 11 + v, 30, 55, 10, talla))),
-    ...[0, 1].map((v) => copias(pino(v, 0.8), sembrar(190, 61 + v, 55, 145, 10, talla))),
-    copias(loma(), sembrar(170, 21, 5, 75, 1.8, (i) => {
+    ...[0, 1, 2].map((v) => copias(pino(v, 0.17), sembrar(36, 11 + v, 30, 55, 10, talla))),
+    ...[0, 1].map((v) => copias(pino(v, 0.8), sembrar(320, 61 + v, 55, 145, 10, talla))),
+    copias(loma(), sembrar(290, 21, 5, 75, 1.8, (i) => {
       const a = 0.7 + ruido(i, 1, 1) * 2;
       return [a, a * 0.55, a];
     })),
-    copias(loma(), sembrar(45, 31, 55, 140, 4, (i) => 6 + ruido(i, 3, 3) * 9)),
-    copias(arbusto(), sembrar(70, 51, 5, 44, 2, (i) => 0.55 + ruido(i, 5, 1) * 0.6)),
-    copias(roca(), sembrar(45, 41, 5, 40, 1.8, (i) => 0.4 + ruido(i, 4, 1) * 0.9)),
+    copias(loma(), sembrar(80, 31, 55, 140, 4, (i) => 6 + ruido(i, 3, 3) * 9)),
+    copias(arbusto(), sembrar(120, 51, 5, 44, 2, (i) => 0.55 + ruido(i, 5, 1) * 0.6)),
+    copias(roca(), sembrar(80, 41, 5, 40, 1.8, (i) => 0.4 + ruido(i, 4, 1) * 0.9)),
   );
 }
 
@@ -468,11 +468,14 @@ function calle(): Group {
   };
   valla([-19, 0, -15], [15, 0, -15]);
   valla([-19, 0, 15], [-19, 0, -15]);
-  const bombillas = FAROLES.map(([x, , z]) => new Vector3(x, SUELO + cm(300), z));
+  // La calle de delante, desde nuestra puerta, con sus propios faroles.
+  losas.push(...Array.from({ length: 40 }, (_, i): Sitio => ({ p: [3.2, SUELO, 21.5 + i * 1.18], niebla: Math.max(0, i - 20) / 60 })));
+  const faroles: Vec3[] = [...FAROLES, [6, SUELO, 27], [0.4, SUELO, 41], [22, SUELO, 6], [22, SUELO, 28], [-24, SUELO, 27]];
+  const bombillas = faroles.map(([x, , z]) => new Vector3(x, SUELO + cm(300), z));
   return new Group().add(
     copias(losa(), losas),
     copias(cerca(), vallas),
-    copias(farol(), FAROLES.map((p) => ({ p, giro: p[0] < -10 ? Math.PI / 2 : 0 }))),
+    copias(farol(), faroles.map((p) => ({ p, giro: p[0] < -10 ? Math.PI / 2 : 0 }))),
     halos(bombillas, bombillas.map(() => new Color("#ffb860")), 0.95, 0.4),
     uno(buzon(), [camino(-13) - 2.1, SUELO, -13], 0.4),
   );
@@ -484,10 +487,10 @@ function vecindario(): Group {
     () => casa("azul", "#3f627c", "#304d63", "#26303f"),
     () => casa("miel", "#9a7446", "#7d5c36", "#4a2c22"),
   ];
-  const encendidas = CASAS.flatMap(({ p, giro }) => [-3.9, 3.9, 0].map((x) =>
+  const encendidas = PUEBLO.flatMap(({ p, giro }) => [-3.9, 3.9, 0].map((x) =>
     new Vector3(x, x ? 2.5 : 5.2, CASA.z + 0.5).applyAxisAngle(ARRIBA, giro).add(new Vector3(...p))));
   return new Group().add(
-    ...tonos.map((t, i) => copias(t(), CASAS.filter((c) => c.tono === i))),
+    ...tonos.map((t, i) => copias(t(), PUEBLO.filter((c) => c.tono === i))),
     halos(encendidas, encendidas.map(() => new Color("#ffb45a")), 1.1, 0.16),
   );
 }
@@ -496,7 +499,6 @@ function jardin(): Group {
   const sitioAbeto: Vec3 = [3.5, SUELO, -12];
   return new Group().add(
     uno(muneco(), [-6, SUELO, -9], 0.45),
-    uno(trineo(), [-8.4, SUELO, -7], 0.7),
     uno(lena(), [-12.5, SUELO, -6], 0.3),
     uno(muneco(), [-13, SUELO, 7], 1.5),
     uno(abeto(), sitioAbeto),

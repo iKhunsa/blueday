@@ -25,3 +25,15 @@ Convertidos a MP3. El resto de efectos se generan en el navegador.
 |---|---|
 | jojojo.mp3 | «santa - ho ho ho #1», freesound.org/s/110641 |
 | cascabeles.mp3 | «Sleigh_Bells», freesound.org/s/453202 |
+
+| Archivo | Original |
+|---|---|
+| duende1.mp3 | «Imp Giggle 1», freesound.org/s/616816 (CC0) |
+| duende2.mp3 | «Very Cute Cartoon Laughter», freesound.org/s/513983 (CC0) |
+| duende3.mp3 | «Gremlin Giggle», freesound.org/s/879602 (CC0) |
+| duende4.mp3 | «Short Woohoo», freesound.org/s/879567 (CC0) |
+| duendes-baile.mp3 | Holiday Weasel, Kevin MacLeod (incompetech.com), CC BY 4.0 |
+| musica/adornen-los-salones.mp3 | Deck the Halls B, Kevin MacLeod (incompetech.com), CC BY 4.0 |
+| musica/angeles-cantando.mp3 | Angels We Have Heard, Kevin MacLeod (incompetech.com), CC BY 4.0 |
+| sonidos/ladron.mp3 | «Crazy Goblin Laugh», freesound.org/s/857062 (CC0) |
+| musica/ritmo-navideno.mp3 | Christmas Rap, Kevin MacLeod (incompetech.com), CC BY 4.0 |

@@ -263,3 +263,11 @@ export const cerilla = () => {
 };
 /** Un soplido corto. */
 export const soplo = () => ruidoSeco(700, 0.25, 0.07, 0, "bandpass");
+
+/** La música del baile de los duendes. */
+export const musicaDuendes = () => void grabacion("duendes-baile", 0.5);
+/** Cada duende tiene su risa. */
+export const risaDuende = (i: number) => void grabacion(`duende${i + 1}`, 0.55);
+
+/** La risa del ladrón de regalos. */
+export const risaLadron = () => void grabacion("ladron", 0.6);

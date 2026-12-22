@@ -11,6 +11,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { andar, mirar, sueloEn, type Paso, type Postura } from "@/lib/arbol/caminar";
 import { colocar, cuelga, type Bola, type Colocacion } from "@/lib/arbol/colocacion";
 import type { Apoyo, Estado, Pieza, Punto, Trazo } from "@/lib/arbol/estado";
+import { REGALOS } from "@/lib/arbol/estado";
 import { alLienzo } from "@/lib/arbol/superficie";
 import { apoyoDe, lineaDe } from "@/lib/arbol/trayectorias";
 import { follaje } from "@/lib/arbol/voxel/follaje";
@@ -23,6 +24,9 @@ import { cincel } from "./talla";
 import { ANCHO_PAGINA, libro, type Hoja } from "./libro";
 import { rango, tomoDe, type Dia } from "@/lib/arbol/libros";
 import { cajaRegalo } from "./regalo";
+import { BAILE, compania } from "./duendes";
+import { ladron } from "./ladron";
+import { despegue, nevada, volar, type Vuelo } from "./trineo";
 import { encendedor } from "./tesoros";
 import { VIRUTA, VIRUTA_HOLLIN, confeti, gorro, leno, nuez, personaje, ribete, santa } from "./sorpresas";
 import { hornearLuz, LUZ_ARBOL } from "./luzArbol";
@@ -65,6 +69,8 @@ const DISTANCIA = 13.1;
 export type Caminante = {
   postura: Postura;
   pasos: Set<Paso>;
+  /** Con Shift apretado se corre. */
+  corre?: boolean;
   sensibilidad: number;
   invertirY: boolean;
   balanceo: boolean;
@@ -73,7 +79,9 @@ export type Caminante = {
   /** Sentado en un sofá; `volver` es dónde se estaba de pie. */
   asiento: { x: number; z: number; rumbo: number; volver: Postura } | null;
   /** Avisos: pisada, aterrizaje o el secreto de la ventana. */
-  alSonar?: (que: "paso" | "aterrizaje" | "salio" | "entro" | "cerrada") => void;
+  alSonar?: (que: "paso" | "aterrizaje" | "aterriza" | "salio" | "entro") => void;
+  /** En el trineo, por los aires. */
+  vuelo?: Vuelo | null;
   /** En el jardín, tras saltar por una ventana. */
   fuera?: boolean;
   /** Verse desde detrás. */
@@ -99,10 +107,19 @@ export function saltar(c: Caminante): boolean {
     levantarse(c);
     return false;
   }
+  if (c.vuelo) {
+    c.vuelo.impulso = 1;
+    return false;
+  }
   if (c.salto.v !== 0) return false;
   // Llega a 1,4 u (≈ 75 cm): por encima de un sofá o una mesita.
   c.salto.v = 6.3;
   return true;
+}
+
+/** Pide al reno que baje. */
+export function bajarDelTrineo(c: Caminante) {
+  if (c.vuelo) c.vuelo.aterriza = true;
 }
 
 export function levantarse(c: Caminante) {
@@ -230,6 +247,13 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   const yo = caminante ? personaje() : null;
   // Quien llama a la puerta, con su gorro y el regalo en las manos.
   const vecino = caminante ? personaje(["#2f6b4a", "#285a43"], ["#8a6a42", "#7a5b36"]) : null;
+  const bicho = caminante ? ladron() : null;
+  if (bicho) {
+    bicho.grupo.visible = false;
+    escena.add(bicho.grupo);
+  }
+  const duendes = caminante ? compania() : null;
+  if (duendes) escena.add(duendes.grupo);
   if (vecino) {
     vecino.gorro.visible = true;
     vecino.grupo.visible = false;
@@ -290,29 +314,107 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   // ---- el secreto: saltar por una ventana abierta, y volver ----
   /** El cuerpo en el aire, cruzando el hueco. */
   let cruce: { inicio: number; de: Vector3; hueco: Vector3; a: Postura; pies: number; fuera: boolean } | null = null;
-  let avisado = 0;
   function buscarVentana() {
     const c = caminante!;
-    if (!fondo?.saltos || c.salto.v === 0) return;
+    if (!fondo?.saltos || c.salto.v === 0 || c.salto.y < 0.35) return;
     const { x, z } = c.postura;
-    // Hacia fuera hay que saltar desde el sofá; hacia dentro, desde el jardín.
-    if (!c.fuera && (c.salto.y < 1.15 || x > -5.7)) return;
-    if (c.fuera && x < -8.3) return;
-    const v = fondo.saltos.find((s) => Math.abs(z - s.z) < 1.35);
-    if (!v) return;
-    if (!((vista?.estado.config.ventanas ?? 0) & v.bit)) {
-      if (performance.now() - avisado > 3000) {
-        avisado = performance.now();
-        c.alSonar?.("cerrada");
-      }
-      return;
-    }
     const fuera = !c.fuera;
-    const destino = fuera
-      ? { x: -8.1, z: v.z, rumbo: Math.PI / 2, cabeceo: -0.05 }
-      : { x: -5.9, z: Math.min(5.6, Math.max(2.2, v.z)), rumbo: -Math.PI / 2, cabeceo: -0.1 };
-    cruce = { inicio: performance.now(), de: ojos.clone(), hueco: new Vector3(-7, 3.55, v.z), a: destino, pies: fuera ? 0 : 0.98, fuera };
+    const v = fondo.saltos.find((s) => {
+      // Metros pasada la pared (negativo = dentro) y de lado respecto al hueco.
+      const pasada = (x - s.x) * s.nx + (z - s.z) * s.nz, lado = Math.abs((x - s.x) * s.nz - (z - s.z) * s.nx);
+      return lado < 1.35 && (fuera ? pasada > -1.7 : pasada < 1.7);
+    });
+    if (!v || !((vista?.estado.config.ventanas ?? 0) & v.bit)) return;
+    const paso = fuera ? 1.2 : -1.2;
+    const [ax, az] = [v.x + v.nx * paso, v.z + v.nz * paso];
+    const hacia = fuera ? 1 : -1;
+    const destino = { x: ax, z: az, rumbo: Math.atan2(-v.nx * hacia, -v.nz * hacia), cabeceo: -0.07 };
+    cruce = {
+      inicio: performance.now(), de: ojos.clone(), hueco: new Vector3(v.x, 3.55, v.z), a: destino,
+      pies: fuera ? 0 : sueloEn(ax, az, 1.1, fondo.zona), fuera,
+    };
     c.pasos.clear();
+  }
+
+  // ---- el trineo ----
+  /** La aparición del reno, antes de dar el mando. */
+  const CINE = 4.6;
+  let subido = 0, humo = false;
+  const copos = caminante ? nevada() : null;
+  if (copos) escena.add(copos.puntos);
+  function despegar() {
+    const carro = fondo!.trineo!.grupo;
+    subido = 0;
+    humo = false;
+    const rumbo = carro.rotation.y - Math.PI;
+    carro.rotation.order = "YXZ";
+    caminante!.vuelo = despegue(carro.position, rumbo);
+    caminante!.postura = { ...caminante!.postura, rumbo, cabeceo: 0.06 };
+    caminante!.salto = { y: 0, v: 0 };
+    caminante!.pasos.clear();
+  }
+  function volando(dt: number, t: number) {
+    const c = caminante!, v = c.vuelo!, carro = fondo!.trineo!;
+    subido += dt;
+    const enCine = subido < CINE;
+    carro.llamar(suavizar((subido - 1.2) / 0.9));
+    if (!humo && subido > 1.2) {
+      humo = true;
+      const magia = confeti(carro.grupo.localToWorld(new Vector3(0, 2.2, 4.4)), 190);
+      escena.add(magia.grupo);
+      estallidos.push({ fiesta: magia, inicio: performance.now() });
+    }
+    const tierra = !enCine && volar(v, c.postura, c.pasos, dt);
+    carro.animar(t, enCine ? 0 : v.velocidad / 8);
+    carro.grupo.position.copy(v.pos);
+    carro.grupo.rotation.set(-v.morro * 0.8, v.rumbo + Math.PI, v.alabeo);
+    carro.grupo.updateMatrixWorld();
+
+    // Tercera persona: detrás y por encima, mirando hacia donde se apunta.
+    const { rumbo, cabeceo } = c.postura;
+    const frente = new Vector3(-Math.sin(rumbo), 0, -Math.cos(rumbo));
+    const detras = v.pos.clone().addScaledVector(frente, -13);
+    detras.y += 6.2 - Math.sin(cabeceo) * 6;
+    detras.y = Math.max(detras.y, 1.4);
+    const delante = v.pos.clone().addScaledVector(frente, 5);
+    delante.y += 2 + Math.sin(cabeceo) * 5;
+    if (enCine) {
+      // Primero de lado, para ver aparecer al reno; después se coloca detrás.
+      const lado = new Vector3(frente.z, 0, -frente.x);
+      const palco = v.pos.clone().addScaledVector(lado, 9).addScaledVector(frente, 8.5);
+      palco.y += 3.2;
+      const reno = v.pos.clone().addScaledVector(frente, 3.4);
+      reno.y += 2.2;
+      const vuelta = suavizar((subido - 3.2) / 1.4);
+      ojos.lerp(palco, Math.min(1, dt * 3.5 * suavizar(subido / 0.6)));
+      camara.position.copy(ojos).lerp(detras, vuelta);
+      camara.lookAt(reno.lerp(delante, vuelta));
+      if (vuelta >= 0.999) ojos.copy(camara.position);
+    } else {
+      ojos.lerp(detras, Math.min(1, dt * 6));
+      camara.position.copy(ojos);
+      camara.lookAt(delante);
+    }
+    mirada = { rumbo, cabeceo };
+    if (yo) {
+      // Quien conduce, sentado en el trineo.
+      yo.grupo.visible = true;
+      yo.gorro.visible = c.gorro;
+      yo.grupo.position.copy(carro.grupo.localToWorld(new Vector3(0, 0.1, -0.9)));
+      yo.grupo.quaternion.copy(carro.grupo.quaternion);
+      yo.animar(0, false, 1);
+    }
+    if (visera) visera.visible = false;
+    if (!tierra) return;
+    // En tierra: el reno se va y uno queda de pie al lado.
+    c.vuelo = null;
+    c.fuera = true;
+    carro.llamar(0);
+    carro.animar(t, 0);
+    carro.grupo.rotation.set(0, v.rumbo + Math.PI, 0);
+    yo?.grupo.rotation.set(0, v.rumbo + Math.PI, 0);
+    c.postura = { x: v.pos.x + Math.cos(v.rumbo) * 1.9, z: v.pos.z - Math.sin(v.rumbo) * 1.9, rumbo: v.rumbo, cabeceo: -0.1 };
+    c.alSonar?.("aterriza");
   }
   function cruzar() {
     const c = caminante!, k = Math.min(1, (performance.now() - cruce!.inicio) / (quieto.matches ? 1 : 950));
@@ -331,6 +433,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     c.postura = a;
     c.salto.y = pies;
     c.salto.v = 0;
+    c.alSonar?.("aterrizaje");
     c.alSonar?.(fuera ? "salio" : "entro");
   }
   render.setAnimationLoop((ms) => {
@@ -341,18 +444,19 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     antes = t;
     pendiente = false;
     if (caminante && fondo && cruce) cruzar();
+    else if (caminante?.vuelo && fondo?.trineo) volando(dt, t);
     else if (caminante && fondo) {
       const { salto, asiento } = caminante;
       const zona = caminante.fuera && fondo.afuera ? fondo.afuera : fondo.zona;
       // Sentado, cualquier paso levanta.
       if (asiento && caminante.pasos.size) levantarse(caminante);
       const previa = caminante.postura;
-      if (!caminante.asiento && !escenaActual && !cambio) caminante.postura = andar(previa, caminante.pasos, dt, zona, radioTronco, salto.y);
+      if (!caminante.asiento && !escenaActual && !cambio) caminante.postura = andar(previa, caminante.pasos, caminante.corre ? dt * 1.9 : dt, zona, radioTronco, salto.y);
       const andando = previa !== caminante.postura;
       if (andando) {
-        if (caminante.balanceo && !quieto.matches) balanceo += dt * 8;
+        if (caminante.balanceo && !quieto.matches) balanceo += dt * (caminante.corre ? 12 : 8);
         pisadas += dt;
-        if (pisadas > 0.38 && !salto.y) {
+        if (pisadas > (caminante.corre ? 0.25 : 0.38) && !salto.y) {
           pisadas = 0;
           caminante.alSonar?.("paso");
         }
@@ -390,6 +494,10 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       else if (!s) buscarVentana();
     }
     // La vista previa se ajusta a la rama sin saltos.
+    if (copos) {
+      copos.puntos.visible = Boolean(caminante!.fuera || caminante!.vuelo);
+      if (copos.puntos.visible) copos.animar(t, camara.position);
+    }
     if (destino) destino.grupo.position.lerp(destino.pos, quieto.matches ? 1 : Math.min(1, dt * 18));
     const reloj = quieto.matches ? 0 : t;
     avanzarGestos();
@@ -757,7 +865,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
    */
   async function usar(accion: string): Promise<Resultado> {
     const rincon = fondo?.rincon, mug = fondo?.taza;
-    if (ocupado || escenaActual || !rincon || !mug) return {};
+    if (ocupado || escenaActual || caminante?.vuelo || !rincon || !mug) return {};
     const lejos = accion !== "santa" && Math.hypot(puntoTocado.x - ojos.x, puntoTocado.z - ojos.z) > 4.8;
     if (lejos) return { aviso: "Acércate un poco más" };
     const config = vista!.estado.config;
@@ -810,6 +918,21 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     if (accion === "billete") {
       recogerBillete(objetoTocado!);
       return { hecho: "billete", aviso: "¡Cien dólares! Al bolsillo" };
+    }
+    if (accion === "trineo") {
+      if (!caminante?.fuera || !fondo?.trineo) return {};
+      despegar();
+      return { hecho: "trineo", aviso: "Mira arriba o abajo para subir o bajar · W/S velocidad · A/D virar" };
+    }
+    if (accion === "muneco") {
+      if (!bicho || !fondo?.puerta) return {};
+      robo(objetoTocado!);
+      return { hecho: "muneco", aviso: "¿Y este muñeco?" };
+    }
+    if (accion === "planta") {
+      if (!duendes || !fondo?.puerta) return {};
+      recibirDuendes();
+      return { hecho: "duendes", aviso: "¡Llegan los duendes!" };
     }
     if (accion === "lampara") return { hecho: "lampara", cambio: { lampara: config.lampara === false } };
     if (accion === "cuadro") {
@@ -1412,6 +1535,116 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         obsequio.soltar();
         visita.grupo.visible = false;
         visita.brazos[1].rotation.z = 0;
+        fondo!.puerta!(0);
+      },
+    });
+  }
+  /**
+   * Con el muñeco en las manos, algo se mueve tras el árbol: el de verdad coge
+   * un regalo y huye por la puerta. El regalo vuelve solo al rato.
+   */
+  function robo(muneco: Object3D) {
+    const casa = muneco.parent!;
+    const [posCasa, giroCasa] = [muneco.position.clone(), muneco.quaternion.clone()];
+    escena.attach(muneco);
+    const [desde, giro] = [muneco.position.clone(), muneco.quaternion.clone()];
+    // El regalo que se lleva: el más a la vista por el lado de la puerta.
+    const regalos = (vista?.estado.items ?? [])
+      .filter((i) => (REGALOS as readonly string[]).includes(i.tipo))
+      .flatMap((i) => {
+        const o = objetos.get(i.id)?.objeto.grupo;
+        return o ? [{ o, tipo: i.tipo }] : [];
+      });
+    const sitioDe = (o: Object3D) => new Box3().setFromObject(o).getCenter(new Vector3()).setY(0);
+    const presa = regalos.sort((x, y) => sitioDe(y.o).x + sitioDe(y.o).z - sitioDe(x.o).x - sitioDe(x.o).z)[0];
+    const botin = presa ? sitioDe(presa.o) : new Vector3(1.4, 0, 1);
+    // En brazos lleva una caja igual, algo más grande para que se vea bien.
+    const cargado = presa ? cajaRegalo(presa.tipo) : null;
+    if (cargado) {
+      cargado.grupo.scale.setScalar(2);
+      cargado.grupo.position.set(0, 1.85, 1.15);
+      cargado.grupo.visible = false;
+      bicho!.grupo.add(cargado.grupo);
+    }
+    const ruta = [
+      new Vector3(1.2, 0, -1.9), new Vector3(2.4, 0, -0.7),
+      botin.clone().add(new Vector3(0.75, 0, 0.1)),
+      new Vector3(3.4, 0, 6.5), new Vector3(3.2, 0, 10.2), new Vector3(3.2, 0, 13.2),
+    ];
+    // En qué segundo está en cada punto de la ruta.
+    const horas = [3.4, 4.6, 6, 8.2, 9.4, 10.6];
+    const ojo = new Vector3(-3.5, 3, 5.6);
+    const centro = desde.clone().setY(desde.y + 0.25);
+    const mira = new Vector3();
+    let cogido = false;
+    actuar({
+      dura: 12, centro, ojo,
+      paso(t) {
+        camara.updateMatrixWorld();
+        // El muñeco sube a las manos y, al oír ruido, se queda de nuevo en el sofá.
+        const sube = suavizar((t - 0.8) / 0.9) * suavizar((3.3 - t) / 0.7);
+        const enMano_ = camara.localToWorld(new Vector3(0, -0.22, -0.8));
+        muneco.position.lerpVectors(desde, enMano_, sube);
+        muneco.quaternion.slerpQuaternions(giro, camara.quaternion, sube);
+        muneco.updateMatrixWorld(true);
+        const cerca = suavizar((t - 0.2) / 0.6) * suavizar((3.5 - t) / 0.5);
+        const derecha = new Vector3(1, 0, 0).applyQuaternion(camara.quaternion);
+        const panza = muneco.localToWorld(new Vector3(0, 1.4, 0));
+        manoJugador!.mover(panza.clone().addScaledVector(derecha, 0.16), cerca, false, { agarre: 0.55, volteo: 1.3 });
+        manoIzquierda!.mover(panza.addScaledVector(derecha, -0.16), cerca, false, { agarre: 0.55, volteo: 1.3 });
+
+        // El ladrón sigue su ruta.
+        let i = horas.findIndex((h) => t < h) - 1;
+        if (i === -2) i = horas.length - 2;
+        const g = bicho!.grupo;
+        g.visible = t > 2.7 && t < 10.7;
+        if (i < 0) g.position.copy(ruta[0]);
+        else g.position.lerpVectors(ruta[i], ruta[i + 1], Math.min(1, (t - horas[i]) / (horas[i + 1] - horas[i])));
+        // Asoma desde detrás del árbol.
+        g.scale.y = 0.45 + 0.55 * suavizar((t - 2.8) / 0.6);
+        const agacha = suavizar((t - 5.9) / 0.4) * suavizar((7.1 - t) / 0.4);
+        const corre = t < 3.4 || (t > 5.9 && t < 7) ? 0 : 1;
+        const hacia = i < 0 ? ojo : agacha > 0 ? botin : ruta[Math.min(i + 1, ruta.length - 1)];
+        g.rotation.y = Math.atan2(hacia.x - g.position.x, hacia.z - g.position.z);
+        bicho!.animar(t * 13, corre, agacha, cogido);
+        if (!cogido && presa && t > 6.5) {
+          cogido = true;
+          presa.o.visible = false;
+          cargado!.grupo.visible = true;
+        }
+        if (cargado) cargado.grupo.position.y = 1.85 - agacha * 0.9;
+        // La vista pasa del muñeco a lo que se mueve tras el árbol, y lo sigue.
+        mira.copy(g.position).setY(1.7);
+        centro.copy(desde).setY(desde.y + 0.25).lerp(mira, suavizar((t - 2.6) / 0.6));
+        fondo!.puerta!(suavizar((t - 8.6) / 0.5) * suavizar((11.4 - t) / 0.5));
+      },
+      fin() {
+        casa.add(muneco);
+        muneco.position.copy(posCasa);
+        muneco.quaternion.copy(giroCasa);
+        bicho!.grupo.visible = false;
+        fondo!.puerta!(0);
+        if (!presa) return;
+        bicho!.grupo.remove(cargado!.grupo);
+        cargado!.soltar();
+        // Vuelve a su sitio bajo el árbol: no se pierde nada de lo decorado.
+        window.setTimeout(() => {
+          presa.o.visible = true;
+          const magia = confeti(botin.clone().setY(0.4), 70);
+          escena.add(magia.grupo);
+          estallidos.push({ fiesta: magia, inicio: performance.now() });
+        }, 2500);
+      },
+    });
+  }
+
+  /** La puerta se abre, bailan a la vista y se marchan por donde vinieron. */
+  function recibirDuendes() {
+    actuar({
+      dura: BAILE.dura, centro: new Vector3(3, 0.9, 8.8), ojo: new Vector3(0.3, 2.7, 5.2),
+      paso: (t) => fondo!.puerta!(duendes!.animar(t)),
+      fin() {
+        duendes!.grupo.visible = false;
         fondo!.puerta!(0);
       },
     });

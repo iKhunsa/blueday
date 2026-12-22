@@ -6,6 +6,8 @@ import {
 import type { Zona } from "@/lib/arbol/caminar";
 import { ruido } from "@/lib/arbol/voxel/rejilla";
 import { halos } from "./brillos";
+import { trineoMagico } from "./trineo";
+import { ladron } from "./ladron";
 import { billete, candelero } from "./tesoros";
 import { cascanueces, colgante, cuadro, festonVentana, lampara, perchero, planta } from "./adornos";
 import { exterior, porche } from "./exterior";
@@ -32,8 +34,9 @@ export type Escenario3D = {
   cascanueces?: (bailar: boolean) => void;
   /** Las lámparas del techo. */
   luzDeTecho: (encendida: boolean) => void;
-  /** Ventanas por las que se puede saltar, y el terreno al otro lado. */
-  saltos?: { z: number; bit: number }[];
+  /** Ventanas por las que se puede saltar (centro y hacia dónde dan), y el terreno de fuera. */
+  saltos?: { x: number; z: number; nx: number; nz: number; bit: number }[];
+  trineo?: ReturnType<typeof trineoMagico>;
   afuera?: Zona;
   /** Qué velas están apagadas, un bit cada una. */
   velas?: (apagadas: number) => void;
@@ -64,19 +67,26 @@ function suelo(): Group {
   const tonos = ["#6b442f", "#744c35", "#60392a", "#7a5238"];
   const porTono = tonos.map(() => [] as [Medida, Medida][]);
   const vetas: [Medida, Medida][] = [];
-  for (let i = 0; i < 26; i++) {
+  // Las tablas acaban justo en las paredes: desde fuera no asoma nada.
+  for (let i = 0; i < Math.ceil((2 * X) / 0.56); i++) {
+    const x0 = -X + i * 0.56, ancho = Math.min(0.545, X - x0), x = x0 + ancho / 2;
     let z = Z0 - ruido(i, 1, 1) * 2;
     for (let n = 0; z < Z1; n++) {
       const largo = 2.4 + ruido(i, n, 2) * 2.6;
-      const x = -X - 0.25 + i * 0.56;
-      porTono[Math.floor(ruido(i, n, 3) * tonos.length)].push([[0.545, 0.2, largo - 0.015], [x, -0.1, z + largo / 2]]);
-      for (let v = 0; v < 3; v++)
-        vetas.push([[0.012, 0.002, 0.3 + ruido(v, i, n) * 0.9], [x - 0.2 + ruido(i, v, n) * 0.4, 0.001, z + ruido(n, v, i) * largo]]);
+      const [desde, hasta] = [Math.max(Z0, z), Math.min(Z1, z + largo - 0.015)];
+      if (hasta > desde) {
+        porTono[Math.floor(ruido(i, n, 3) * tonos.length)].push([[ancho, 0.2, hasta - desde], [x, -0.1, (desde + hasta) / 2]]);
+        for (let v = 0; v < 3; v++) {
+          const veta = Math.min(0.3 + ruido(v, i, n) * 0.9, hasta - desde);
+          const centro = Math.min(hasta - veta / 2, Math.max(desde + veta / 2, z + ruido(n, v, i) * largo));
+          vetas.push([[0.012, 0.002, veta], [x + (ruido(i, v, n) - 0.5) * ancho * 0.7, 0.001, centro]]);
+        }
+      }
       z += largo;
     }
   }
   return new Group().add(
-    bloque([2 * X + 0.6, 0.18, Z1 - Z0 + 1], [0, -0.12, (Z0 + Z1) / 2], liso("#2a1916")),
+    bloque([2 * X, 0.18, Z1 - Z0], [0, -0.12, (Z0 + Z1) / 2], liso("#2a1916")),
     ...porTono.map((l, i) => bloques(l, liso(tonos[i], { roughness: 0.55 }))),
     bloques(vetas, liso("#4c2d20", { roughness: 0.6 })),
   );
@@ -225,6 +235,18 @@ function sala(): Escenario3D {
   const soldado = cascanueces();
   const colgador = perchero();
   const taller = tocon();
+  // El muñeco del sofá, del tamaño de un cojín.
+  const muneco = ladron().grupo;
+  muneco.scale.setScalar(0.17);
+  muneco.position.set(-5.4, 0.97, 5);
+  muneco.rotation.y = Math.PI / 2 - 0.25;
+  muneco.userData.accion = "muneco";
+  const carro = trineoMagico();
+  carro.grupo.position.set(-12.5, -0.12, -0.8);
+  carro.grupo.rotation.y = -Math.PI / 2;
+  // Las dos plantas guardan el mismo secreto: al tocarlas llegan los duendes.
+  const [plantaFondo, plantaPuerta] = [planta(), planta(false)];
+  plantaFondo.userData.accion = plantaPuerta.userData.accion = "planta";
   // Las velas: tres en la repisa y una en cada mesita.
   const repisa = candelero(0, [[-1.05, 2.55, 0.3, 0.24], [-0.86, 2.55, 0.3, 0.36]]);
   const repisaDerecha = candelero(2, [[1.02, 2.55, 0.3, 0.24]]);
@@ -280,7 +302,7 @@ function sala(): Escenario3D {
     // La taza, sobre la mesita de la izquierda.
     en(chocolatada.grupo, -5.555, 0.775, 0.476, 2.6),
     en(rincon.grupo, X - 0.62, 0, 6.3, -Math.PI / 2),
-    en(planta(), -6.3, 0, -2),
+    en(plantaFondo, -6.3, 0, -2),
     en(soldado.grupo, 4.85, 0, -2.15),
     en(taller.grupo, 5.85, 0, -1.7, -0.3),
     en(nombrar(cuadro("corazon"), "c1"), 3, 4.75, Z0 + 0.16),
@@ -305,11 +327,13 @@ function sala(): Escenario3D {
     asiento(en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI), -2.8, 9.5, 0),
     en(mesaFrente, 0, 0, 9.9, 2.8),
     dinero,
+    carro.grupo,
+    muneco,
     en(nombrar(cuadro("paisaje", 0.7, 0.5), "c7"), -3.6, 3.4, Z1 - 0.16, Math.PI),
     en(nombrar(cuadro("corazon", 0.42, 0.42), "c8"), -2, 3.5, Z1 - 0.16, Math.PI),
     en(festonVentana(2.4), 3.2, 4.75, Z1 - 0.45, Math.PI),
     en(colgador.grupo, 5.4, 0, 10.2, Math.PI + 0.45),
-    en(planta(false), 6.3, 0, 8.9),
+    en(plantaPuerta, 6.3, 0, 8.9),
     bloque([2 * X, 0.2, largo], [0, ALTO_SALA + 0.1, medio], liso("#3a241c")),
     bloques([Z0 + 2, medio, Z1 - 2].map((z): [Medida, Medida] => [[2 * X, 0.3, 0.42], [0, ALTO_SALA - 0.15, z]]), liso("#643c2d")),
   );
@@ -355,8 +379,9 @@ function sala(): Escenario3D {
       aparato.animar(t, leerRadio().sonando);
     },
     pulsar: tecla.pulsar,
-    // Las dos ventanas de la izquierda dan al jardín.
-    saltos: VENTANAS_LADO.map((z, i) => ({ z, bit: 2 << i })),
+    // Las tres ventanas dan al jardín.
+    saltos: [{ x: VENTANA_FONDO, z: Z0, nx: 0, nz: -1, bit: 1 }, ...VENTANAS_LADO.map((z, i) => ({ x: -X, z, nx: -1, nz: 0, bit: 2 << i }))],
+    trineo: carro,
     // Fuera se puede explorar hasta el final: solo la casa es sólida, lo demás
     // se atraviesa.
     afuera: { x0: -200, x1: 200, z0: -200, z1: 200, solidos: [{ x0: -X - 0.15, x1: X + 0.15, z0: Z0 - 0.15, z1: Z1 + 0.15 }] },

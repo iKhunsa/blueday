@@ -4,15 +4,16 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as EventoPuntero } from "react";
 import type { Paso } from "@/lib/arbol/caminar";
 import { REGALOS, type Estado } from "@/lib/arbol/estado";
-import { crearCaminante, crearMotor, girarVista, levantarse, saltar, type Motor } from "./motor/motor";
+import { bajarDelTrineo, crearCaminante, crearMotor, girarVista, levantarse, saltar, type Motor } from "./motor/motor";
 import {
   aterrizaje, casetera, chimenea, estaCallado, golpecito, interruptorClic, paso, porDistancia, ronroneo, salto,
   sentarse, silenciar, sorbo,
-  brillo, brisa, cascabeles, toctoc, cerilla, soplo, abrirPuerta, cerrarPuerta, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
+  brillo, brisa, cascabeles, toctoc, risaLadron, musicaDuendes, risaDuende, cerilla, soplo, abrirPuerta, cerrarPuerta, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
 } from "@/lib/arbol/sonido";
 import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS, type Animacion } from "@/lib/arbol/animacion";
 import CuadroFoto from "./CuadroFoto";
 import BotonPantalla from "./BotonPantalla";
+import { BAILE } from "./motor/duendes";
 import type { Dia } from "@/lib/arbol/libros";
 import PapaNoel from "./PapaNoel";
 import { acercarRadio, pausarRadio, silenciarRadio } from "@/lib/arbol/radio";
@@ -68,6 +69,17 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   const [tercera, setTercera] = useState(false);
   const [sonido, setSonido] = useState(() => !estaCallado());
   const quieto = useRef(false);
+  /** En el trineo. */
+  const [volando, setVolando] = useState(false);
+  // Volando suenan los cascabeles (el aire ya sopla fuera).
+  useEffect(() => {
+    if (!volando) return;
+    cascabeles();
+    const tintineo = window.setInterval(cascabeles, 3600);
+    return () => {
+      window.clearInterval(tintineo);
+    };
+  }, [volando]);
   /** Tab deja la vista limpia, sin botones. */
   const [limpio, setLimpio] = useState(false);
   /** Las teclas apretadas, para hundir su botón en pantalla. */
@@ -134,12 +146,12 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   }, [detenido, caminante]);
 
   useEffect(() => {
+    // El secreto de las ventanas no se anuncia: se descubre.
     caminante.alSonar = (que) => {
       if (que === "paso") return paso();
-      if (que === "cerrada") return setAviso("Abre la ventana para saltar");
+      if (que === "salio" || que === "entro") return setFuera(que === "salio");
       aterrizaje();
-      if (que === "salio") setAviso("¡Te escapaste a la nieve! Salta junto a la ventana para volver");
-      if (que === "entro") setAviso("Otra vez en casa");
+      if (que === "aterriza") setVolando(false);
     };
   }, [caminante]);
 
@@ -172,22 +184,24 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     };
   }, [pausado, caminante]);
 
-  // Con alguna ventana abierta entra la brisa, más fuerte cuanto más cerca.
+  // La brisa: fuera sopla siempre; dentro, solo con alguna ventana abierta y
+  // más fuerte cuanto más cerca.
   const abiertas = estado.config.ventanas ?? 0;
+  const [fuera, setFuera] = useState(false);
   useEffect(() => {
-    if (!abiertas || pausado) return;
+    if ((!abiertas && !fuera) || pausado) return;
     const viento = brisa();
     const donde: [number, number][] = [[-2.85, -2.6], [-6.9, 1.2], [-6.9, 6.6]];
     const ajustar = window.setInterval(() => {
       const { x, z } = caminante.asiento ?? caminante.postura;
-      const cerca = Math.max(...donde.map(([vx, vz], i) => (abiertas & (1 << i) ? porDistancia(Math.hypot(x - vx, z - vz)) : 0)));
-      viento.volumen(0.0375 + 0.15 * cerca);
+      const cerca = Math.max(0, ...donde.map(([vx, vz], i) => (abiertas & (1 << i) ? porDistancia(Math.hypot(x - vx, z - vz)) : 0)));
+      viento.volumen(fuera ? 0.09 : 0.026 + 0.105 * cerca);
     }, 200);
     return () => {
       window.clearInterval(ajustar);
       viento.parar();
     };
-  }, [abiertas, pausado, caminante]);
+  }, [abiertas, fuera, pausado, caminante]);
 
   // Leyendo, las flechas pasan las hojas y Escape cierra el libro.
   const hojear = (sentido: 1 | -1) => {
@@ -240,6 +254,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     const alTeclear = (activo: boolean) => (e: KeyboardEvent) => {
       const hacia = TECLAS[e.key.toLowerCase()];
       if (e.target instanceof HTMLInputElement) return;
+      if (e.key === "Shift") caminante.corre = activo;
       // Soltar siempre cuenta; pulsar, solo si no hay un panel delante.
       if (!activo) {
         if (e.key === " ") marcar("salto", false);
@@ -250,6 +265,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         return;
       }
       if (quieto.current) return;
+      if (e.key.toLowerCase() === "e") return bajarDelTrineo(caminante);
       if (e.key === "Tab") {
         e.preventDefault();
         if (!e.repeat) setLimpio((antes) => !antes);
@@ -269,6 +285,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     };
     const soltar = () => {
       caminante.pasos.clear();
+      caminante.corre = false;
       setPulsadas(new Set());
     };
     const bajar = alTeclear(true);
@@ -357,6 +374,33 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
           window.setTimeout(cerrarPuerta, 8500);
         }
         if (hecho === "estrella") brillo();
+        if (hecho === "trineo") setVolando(true);
+        if (hecho === "muneco") {
+          const luego = (s: number, que: () => void) => void window.setTimeout(que, s * 1000);
+          tela();
+          luego(3, risaLadron);
+          // Sus zancadas y la puerta.
+          for (let s = 3.5; s < 10.4; s += 0.28) if (s < 5.8 || s > 7.1) luego(s, paso);
+          luego(6.5, tela);
+          luego(8.6, abrirPuerta);
+          luego(9.2, risaLadron);
+          luego(11.3, cerrarPuerta);
+          luego(14.5, cascabeles);
+        }
+        if (hecho === "duendes") {
+          const luego = (s: number, que: () => void) => void window.setTimeout(que, s * 1000);
+          musicaDuendes();
+          abrirPuerta();
+          [0, 1, 2, 3].forEach((i) => {
+            luego(1.2 + i * 0.45, () => risaDuende(i));
+            luego(BAILE.solo(i) + 0.15, () => risaDuende(i));
+            luego(BAILE.final + 0.2 + i * 0.12, () => risaDuende(i));
+          });
+          luego(1, cascabeles);
+          luego(4.4, cerrarPuerta);
+          luego(BAILE.salen - 0.6, abrirPuerta);
+          luego(BAILE.dura - 0.4, cerrarPuerta);
+        }
         if (hecho === "billete") window.setTimeout(pagina, 1000);
         if (hecho === "libro") {
           madera();
@@ -456,7 +500,8 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
           </div>
         </details>
         <button onClick={() => setSonido(!sonido)} aria-pressed={sonido} className="boton-arbol">{sonido ? "🔊" : "🔇"} Sonido del juego</button>
-        <button onClick={brincar} className="boton-arbol" data-pulsado={pulsadas.has("salto")}>⤒ Saltar</button>
+        {volando && <button className="boton-arbol" onClick={() => bajarDelTrineo(caminante)}>🛷 Bajar del trineo</button>}
+        <button onClick={brincar} className="boton-arbol" data-pulsado={pulsadas.has("salto")}>{volando ? "⤒ Subir" : "⤒ Saltar"}</button>
         <button className="boton-arbol" aria-pressed={tercera}
           onClick={() => {
             caminante.tercera = !tercera;
@@ -471,7 +516,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       <details className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] max-w-56 text-right text-xs">
         <summary className="boton-arbol list-none">Controles</summary>
         <div className="mt-2 flex flex-col gap-2 rounded-2xl border border-white/15 bg-[#040d24]/90 p-3 text-left">
-          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; salta con la barra espaciadora; Tab oculta los botones. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, los libros, las ventanas, la puerta, la copa del árbol o el interruptor, las velas. Y mira las medias de la chimenea.</p>
+          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; con Shift corres; salta con la barra espaciadora; Tab oculta los botones. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, los libros, las ventanas, la puerta, la copa del árbol o el interruptor, las velas, las plantas, el muñeco. Fuera, el trineo: mira arriba o abajo para subir o bajar, W/S velocidad, A/D virar; toca el suelo o pulsa E para aterrizar. Y mira las medias de la chimenea.</p>
           <label className="flex flex-col gap-1">
             Sensibilidad
             <input type="range" min="0.4" max="2" step="0.1" value={ajustes.sensibilidad}
