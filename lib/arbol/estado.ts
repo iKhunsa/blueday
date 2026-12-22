@@ -22,7 +22,7 @@ export const GUIRNALDAS = [
   "oropel-oro", "oropel-plata", "oropel-rojo", "palomitas",
   "cuentas-oro", "perlas", "cinta-roja", "cadena-papel",
 ] as const;
-export const LUCES = ["multicolor", "calida", "azulada", "secuencia"] as const;
+export const LUCES = ["multicolor", "calida", "azulada", "secuencia", "dorada"] as const;
 export const FORMAS = ["clasico", "nevado", "azul", "alto", "mesa"] as const;
 export const TAMANOS = ["grande", "mediano"] as const;
 export const FALDAS = ["roja", "escocesa", "blanca", "verde", "estrellas", "rayas"] as const;

@@ -143,3 +143,36 @@ export function rinconTele() {
     },
   };
 }
+
+/** Radio de madera de 40 cm. Origen en la base; el frente mira a +Z. */
+export function radioSala() {
+  const cuerpo = voxel(0.014, [
+    { f: caja([0, 0.2, 0], [0.36, 0.2, 0.13], 0.05), c: (x) => (Math.floor(x * 14 + 40) % 2 ? "#6e4432" : "#643c2d"), m: "satinado" },
+    bloque([-0.12, 0.2, 0.13], [0.19, 0.14, 0.012], "#c9ab74", "tela"),
+    ...[-3, -2, -1, 0, 1, 2, 3].map((n) => bloque([-0.12, 0.2 + n * 0.04, 0.145], [0.19, 0.007, 0.006], "#43251f")),
+    bloque([0.21, 0.27, 0.13], [0.1, 0.055, 0.012], "#ffd489", "luz"),
+    bloque([0.23, 0.27, 0.145], [0.006, 0.05, 0.005], "#b11112"),
+    ...[0.15, 0.28].map((x): Parte => ({ f: tubo([[x, 0.12, 0.12], [x, 0.12, 0.175]], 0.04), c: "#c6a15b", m: "metal" })),
+    { f: tubo([[0.3, 0.39, 0], [0.52, 0.72, 0]], 0.008), c: "#c6c9d2", m: "metal" },
+    { f: toro([0, 0.42, 0], 0.11, 0.014), c: "#c6a15b", m: "metal" },
+  ]);
+  // Notas que salen mientras suena.
+  const notas = Array.from({ length: 4 }, () => {
+    const n = voxel(0.012, [
+      { f: caja([0, 0, 0], [0.022, 0.016, 0.008]), c: "#ffd989", m: "luz" },
+      { f: caja([0.018, 0.04, 0], [0.005, 0.042, 0.006]), c: "#ffd989", m: "luz" },
+    ]);
+    n.castShadow = false;
+    n.raycast = () => {};
+    return n;
+  });
+  const grupo = new Group().add(cuerpo, ...notas, agarre([0.85, 0.55, 0.4], [0, 0.22, 0.05]));
+  grupo.userData.accion = "radio";
+  const animar = (t: number, sonando: boolean) => notas.forEach((n, i) => {
+    const fase = (t * 0.35 + i / notas.length) % 1;
+    n.visible = sonando;
+    n.position.set(-0.2 + i * 0.13 + Math.sin(fase * 7 + i) * 0.04, 0.45 + fase * 0.4, 0.16);
+    n.scale.setScalar(Math.sin(fase * Math.PI));
+  });
+  return { grupo, animar };
+}

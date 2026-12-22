@@ -76,6 +76,7 @@ export default function PaginaArbol() {
             alPulsarLuz={() => arbol.cambiar([{ t: "config", cambios: { luz: estado.config.luz === false } }])}
             alMeterCinta={meterCinta}
             alVerPelicula={() => setOculta(null)}
+            pausado={casetes || (hayPelicula && oculta !== cine.puesta)}
           />
         ) : escritorio ? (
           <Editor {...arbol} />

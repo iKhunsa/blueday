@@ -42,7 +42,7 @@ conColor.onBeforeCompile = (shader) => {
         float cerca = max(0.0, 1.0 - distance(vMundo, lamparas[i].xyz) / lamparas[i].w);
         calor += cerca * cerca;
       }
-      diffuseColor.rgb = diffuseColor.rgb * (1.0 + calor * vec3(4.2, 2.1, 0.4)) + calor * vec3(0.045, 0.022, 0.0);`);
+      diffuseColor.rgb = diffuseColor.rgb * (1.0 + calor * vec3(3.0, 1.6, 0.45)) + calor * vec3(0.03, 0.016, 0.004);`);
 };
 
 /** Luz de luna pintada en los vértices; los vóxeles `luz` quedan encendidos. */
@@ -50,7 +50,7 @@ function deNoche(geo: BufferGeometry): BufferGeometry {
   const color = geo.getAttribute("color"), normal = geo.getAttribute("normal"), acabado = geo.getAttribute("acabado");
   const n = new Vector3();
   for (let i = 0; i < color.count; i++) {
-    const k = acabado && acabado.getZ(i) > 0.5 ? 1.5 : 0.17 + 0.3 * Math.max(0, n.fromBufferAttribute(normal, i).dot(LUNA));
+    const k = acabado && acabado.getZ(i) > 0.5 ? 1.3 : 0.2 + 0.3 * Math.max(0, n.fromBufferAttribute(normal, i).dot(LUNA));
     // La noche enfría: menos rojo, más azul.
     const frio = k > 1.2 ? [1, 1, 1] : [0.78, 0.95, 1.35];
     color.setXYZ(i, color.getX(i) * k * frio[0], color.getY(i) * k * frio[1], color.getZ(i) * k * frio[2]);
@@ -428,7 +428,7 @@ function paisaje(): Group {
     ...[0, 1, 2].map((v) => copias(montana(v), picos.filter((p) => p.v === v))),
     // Pinos detallados cerca; la misma silueta en vóxel grueso para el bosque del fondo.
     ...[0, 1, 2].map((v) => copias(pino(v, 0.17), sembrar(20, 11 + v, 30, 55, 10, talla))),
-    ...[0, 1].map((v) => copias(pino(v, 0.45), sembrar(190, 61 + v, 55, 145, 10, talla))),
+    ...[0, 1].map((v) => copias(pino(v, 0.8), sembrar(190, 61 + v, 55, 145, 10, talla))),
     copias(loma(), sembrar(170, 21, 5, 75, 1.8, (i) => {
       const a = 0.7 + ruido(i, 1, 1) * 2;
       return [a, a * 0.55, a];
@@ -467,7 +467,7 @@ function calle(): Group {
     copias(losa(), losas),
     copias(cerca(), vallas),
     copias(farol(), FAROLES.map((p) => ({ p, giro: p[0] < -10 ? Math.PI / 2 : 0 }))),
-    halos(bombillas, bombillas.map(() => new Color("#ffc467")), 1.8, 0.55),
+    halos(bombillas, bombillas.map(() => new Color("#ffb860")), 0.75, 0.3),
     uno(buzon(), [camino(-13) - 2.1, SUELO, -13], 0.4),
   );
 }
@@ -482,7 +482,7 @@ function vecindario(): Group {
     new Vector3(x, x ? 2.5 : 5.2, CASA.z + 0.5).applyAxisAngle(ARRIBA, giro).add(new Vector3(...p))));
   return new Group().add(
     ...tonos.map((t, i) => copias(t(), CASAS.filter((c) => c.tono === i))),
-    halos(encendidas, encendidas.map(() => new Color("#ffb45a")), 2.4, 0.3),
+    halos(encendidas, encendidas.map(() => new Color("#ffb45a")), 1.1, 0.16),
   );
 }
 
@@ -494,7 +494,7 @@ function jardin(): Group {
     uno(lena(), [-12.5, SUELO, -6], 0.3),
     uno(muneco(), [-13, SUELO, 7], 1.5),
     uno(abeto(), sitioAbeto),
-    halos([new Vector3(sitioAbeto[0], SUELO + cm(515), sitioAbeto[2])], [new Color("#ffe29a")], 2.2, 0.8),
+    halos([new Vector3(sitioAbeto[0], SUELO + cm(515), sitioAbeto[2])], [new Color("#ffd08a")], 0.8, 0.3),
   );
 }
 
@@ -519,13 +519,13 @@ export function exterior(): { grupo: Group; animar: (t: number) => void } {
   const luna = new Mesh(lunaGeo, new MeshBasicMaterial({ color: new Color("#f4ecc8").multiplyScalar(1.2) }));
   luna.position.set(-62, 62, -165);
   const luces: [Vector3, number][] = [
-    ...FAROLES.map(([x, , z]): [Vector3, number] => [new Vector3(x, SUELO + cm(280), z), 11]),
-    ...CASAS.map(({ p, giro }): [Vector3, number] => [new Vector3(0, 2.6, CASA.z + 1.6).applyAxisAngle(ARRIBA, giro).add(new Vector3(...p)), 13]),
+    ...FAROLES.map(([x, , z]): [Vector3, number] => [new Vector3(x, SUELO + cm(280), z), 13]),
+    ...CASAS.map(({ p, giro }): [Vector3, number] => [new Vector3(0, 2.6, CASA.z + 1.6).applyAxisAngle(ARRIBA, giro).add(new Vector3(...p)), 15]),
     [new Vector3(3.5, 2.5, -12), 9],
   ];
   LAMPARAS.forEach((l, i) => (luces[i] ? l.set(luces[i][0].x, luces[i][0].y, luces[i][0].z, luces[i][1]) : l.set(0, 0, 0, 0)));
   const grupo = new Group().add(
-    cupula(), estrellas, luna, halos([luna.position], [new Color("#8aa6d8")], 34, 0.6),
+    cupula(), estrellas, luna, halos([luna.position], [new Color("#9db8ff")], 22, 0.3),
     paisaje(), calle(), vecindario(), jardin(), ...copos,
   );
   // Nada de esto se toca: el rayo del puntero no pierde tiempo aquí.

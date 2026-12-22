@@ -1,10 +1,9 @@
 // Renderizador: cámara, luz, calidad y actualización incremental de la escena.
 import {
   ACESFilmicToneMapping, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, InstancedMesh, Mesh,
-  Euler, MeshBasicMaterial, Object3D, PCFShadowMap, Points, Quaternion, PerspectiveCamera, Plane, PMREMGenerator, PointLight, Ray, Raycaster, Scene,
+  Euler, Matrix4, MeshBasicMaterial, Object3D, PCFShadowMap, Points, Quaternion, PerspectiveCamera, Plane, PointLight, Ray, Raycaster, Scene,
   SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -18,6 +17,9 @@ import { follaje } from "@/lib/arbol/voxel/follaje";
 import { ALTURA_OJOS } from "@/lib/arbol/unidades";
 import { arbol } from "./arbol3d";
 import { agrupar, type Foco } from "./brillos";
+import { entornoCalido, etalonaje, INTENSIDAD_INDIRECTA } from "./ambiente";
+import { brazo } from "./brazo";
+import { hornearLuz, LUZ_ARBOL } from "./luzArbol";
 import { liberar, pieza, punta, tramo, type Objeto } from "./colgantes";
 import { escenario, type Escenario3D } from "./decorado";
 import { capaDepuracion, depurando } from "./depurar";
@@ -58,6 +60,12 @@ export type Caminante = {
   sensibilidad: number;
   invertirY: boolean;
   balanceo: boolean;
+  /** Altura y velocidad del salto. */
+  salto: { y: number; v: number };
+  /** Sentado en un sofá; `volver` es dónde se estaba de pie. */
+  asiento: { x: number; z: number; rumbo: number; volver: Postura } | null;
+  /** Aviso de sonidos: pisada o aterrizaje. */
+  alSonar?: (que: "paso" | "aterrizaje") => void;
 };
 
 export const crearCaminante = (): Caminante => ({
@@ -66,7 +74,28 @@ export const crearCaminante = (): Caminante => ({
   sensibilidad: 1,
   invertirY: false,
   balanceo: true,
+  salto: { y: 0, v: 0 },
+  asiento: null,
 });
+
+export function saltar(c: Caminante): boolean {
+  if (c.asiento) {
+    levantarse(c);
+    return false;
+  }
+  if (c.salto.y > 0) return false;
+  c.salto.v = 4.6;
+  return true;
+}
+
+export function levantarse(c: Caminante) {
+  if (!c.asiento) return;
+  c.postura = c.asiento.volver;
+  c.asiento = null;
+}
+
+/** Ojos estando sentado, ≈ 1,15 m. */
+const ALTURA_SENTADO = 2.1;
 
 export const girarVista = (c: Caminante, dx: number, dy: number) => {
   c.postura = mirar(c.postura, dx, dy, c.sensibilidad, c.invertirY);
@@ -100,15 +129,11 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   const camara = new PerspectiveCamera(caminante ? APERTURA_ANDANDO : APERTURA, FORMATO, 0.1, 600);
 
   if (perfil.reflejos) {
-    const pmrem = new PMREMGenerator(render);
-    const sala = new RoomEnvironment();
-    escena.environment = pmrem.fromScene(sala, 0.04).texture;
-    escena.environmentIntensity = 0.3;
-    sala.dispose();
-    pmrem.dispose();
+    escena.environment = entornoCalido(render);
+    escena.environmentIntensity = INTENSIDAD_INDIRECTA;
   }
 
-  const cielo = new HemisphereLight("#ffe2a6", "#3a2418", 0.9);
+  const cielo = new HemisphereLight("#ffd2a1", "#6a3f28", 0.9);
   const sol = new DirectionalLight("#ffd9ab", 1.9);
   sol.position.set(-4, 8, 7);
   sol.castShadow = perfil.sombra > 0;
@@ -116,7 +141,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   Object.assign(sol.shadow.camera, { left: -8, right: 8, top: 9, bottom: -5, near: 1, far: 26 });
   sol.shadow.bias = -0.0004;
   sol.shadow.normalBias = 0.02;
-  sol.shadow.radius = 4;
+  sol.shadow.radius = 8;
   const relleno = new DirectionalLight("#ffe6cc", 0.25);
   relleno.position.set(3, 3, 9);
   // Luz nocturna de las ventanas: despega la silueta de la pared.
@@ -129,14 +154,15 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   };
   // Luz real de las tiras (se reparte según dónde estén) y de la estrella. El
   // número de luces es fijo: cambiarlo obligaría a recompilar los materiales.
-  const focos = Array.from({ length: 8 }, () => punto("#ffd9a0", 0, 2, 0, 6.5));
-  const estrella = punto("#ffd27a", 0, 5, 0, 11);
+  const focos = Array.from({ length: 8 }, () => punto("#ffb866", 0, 2, 0, 7.5));
+  const estrella = punto("#ffbc6a", 0, 5, 0, 9);
   const lamparas = caminante ? [punto("#f1b56b", -4.5, 4.5, 7, 12), punto("#f1b56b", 4.5, 4.5, 6, 12), punto("#f1b56b", 4.5, 4.5, 0, 11)] : [];
   lamparas.forEach((l) => (l.intensity = 16));
 
   const decorado = new Group();
   const colgado = new Group();
   escena.add(camara, cielo, sol, relleno, contraluz, ...lamparas, decorado, colgado);
+
   // Giran con el árbol.
   colgado.add(...focos, estrella);
 
@@ -146,13 +172,15 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     composicion = new EffectComposer(render, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
     composicion.addPass(new RenderPass(escena, camara));
     // Umbral alto: solo recoge llamas y bombillas, no difumina los vóxeles.
-    composicion.addPass(new UnrealBloomPass(new Vector2(1, 1), 0.3, 0.3, 1.05));
+    composicion.addPass(new UnrealBloomPass(new Vector2(1, 1), 0.24, 0.18, 1.1));
     composicion.addPass(new OutputPass());
+    composicion.addPass(etalonaje());
   }
 
   let fondo: Escenario3D | null = null;
   let claveFondo = "";
   let luzApagada = false;
+  let brilloArbol = 0;
   let claveArbol = "";
   let arbolActual: Group | null = null;
   let radioTronco = 1.5;
@@ -163,6 +191,14 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   let antes = 0;
   let pendiente = true;
   let balanceo = 0;
+  let pisadas = 0;
+  /** Segundos de transición suave al sentarse o levantarse. */
+  let suave = 0;
+  let sentado = false;
+  const ojos = new Vector3(0, ALTURA_OJOS, 7.5);
+  const manoJugador = caminante ? brazo(camara) : null;
+  let caricia: { inicio: number; gato: Object3D } | null = null;
+  if (manoJugador) escena.add(manoJugador.sombra);
   // Lo colgado, por identificador: solo se rehace lo que cambia.
   const objetos = new Map<string, { firma: string; objeto: Objeto; colocacion?: Colocacion }>();
   // Marca de la rama en la que caerá lo que se arrastra: verde si cabe, roja si no.
@@ -194,18 +230,49 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     antes = t;
     pendiente = false;
     if (caminante && fondo) {
+      const { salto, asiento } = caminante;
+      // Sentado, cualquier paso levanta.
+      if (asiento && caminante.pasos.size) levantarse(caminante);
       const previa = caminante.postura;
-      caminante.postura = andar(previa, caminante.pasos, dt, fondo.zona, radioTronco);
+      if (!caminante.asiento && !caricia) caminante.postura = andar(previa, caminante.pasos, dt, fondo.zona, radioTronco);
       const andando = previa !== caminante.postura;
-      if (andando && caminante.balanceo && !quieto.matches) balanceo += dt * 8;
-      const p = caminante.postura;
-      camara.position.set(p.x, ALTURA_OJOS + Math.sin(balanceo) * 0.035, p.z);
+      if (andando) {
+        if (caminante.balanceo && !quieto.matches) balanceo += dt * 8;
+        pisadas += dt;
+        if (pisadas > 0.38 && !salto.y) {
+          pisadas = 0;
+          caminante.alSonar?.("paso");
+        }
+      }
+      if (salto.y > 0 || salto.v > 0) {
+        salto.v -= 14 * dt;
+        salto.y = Math.max(0, salto.y + salto.v * dt);
+        if (!salto.y) {
+          salto.v = 0;
+          caminante.alSonar?.("aterrizaje");
+        }
+      }
+      if (sentado !== Boolean(caminante.asiento)) {
+        sentado = !sentado;
+        suave = quieto.matches ? 0 : 0.7;
+      }
+      const p = caminante.postura, s = caminante.asiento;
+      const meta = s
+        ? new Vector3(s.x, ALTURA_SENTADO, s.z)
+        : new Vector3(p.x, ALTURA_OJOS + Math.sin(balanceo) * 0.035 + salto.y, p.z);
+      suave = Math.max(0, suave - dt);
+      ojos.lerp(meta, suave ? Math.min(1, dt * 7) : 1);
+      camara.position.copy(ojos);
       camara.rotation.set(p.cabeceo, p.rumbo, 0, "YXZ");
+      if (caricia) acariciando((performance.now() - caricia.inicio) / 1000);
     }
     // La vista previa se ajusta a la rama sin saltos.
     if (destino) destino.grupo.position.lerp(destino.pos, quieto.matches ? 1 : Math.min(1, dt * 18));
     const reloj = quieto.matches ? 0 : t;
     avanzarGestos();
+    // La luz de las bombillas sube y baja despacio.
+    const { luzFuerza } = LUZ_ARBOL;
+    luzFuerza.value += (brilloArbol * (1 + (quieto.matches ? 0 : 0.07 * Math.sin(t * 0.9))) - luzFuerza.value) * Math.min(1, dt * 3);
     fondo?.animar(reloj);
     objetos.forEach(({ objeto }) => objeto.animar?.(reloj));
     pintar();
@@ -275,12 +342,12 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     // Interruptor de la sala: a oscuras quedan la luna, la chimenea y las luces del árbol.
     const apagada = !fuera && config.luz === false;
     if (apagada) {
-      cielo.intensity *= 0.16;
+      cielo.intensity *= 0.24;
       sol.intensity *= 0.1;
     }
     relleno.intensity = apagada ? 0.02 : 0.25;
     lamparas.forEach((l) => (l.intensity = apagada ? 0 : 16));
-    if (perfil.reflejos) escena.environmentIntensity = apagada ? 0.05 : 0.3;
+    if (perfil.reflejos) escena.environmentIntensity = INTENSIDAD_INDIRECTA * (apagada ? 0.4 : 1);
     fondo?.pulsar?.(!apagada);
     if (luzApagada !== apagada) {
       luzApagada = apagada;
@@ -353,31 +420,37 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       colgado.add((depuracion = capaDepuracion(config, colocaciones, ultimoRayo)));
     }
     colgado.rotation.y = torno;
+    LUZ_ARBOL.luzGiro.value = torno;
     if (sombras) render.shadowMap.needsUpdate = true;
     pendiente = true;
   }
 
   function iluminar(config: Estado["config"], apagada: boolean) {
     const bombillas = [...objetos.values()].flatMap((o) => (o.objeto.grupo.userData.focos ?? []) as Foco[]);
+    hornearLuz(bombillas);
+    brilloArbol = bombillas.length ? (apagada ? 2.3 : 1.25) : 0;
     const manchas = agrupar(bombillas, focos.length);
     // A oscuras destacan más.
-    const fuerza = apagada ? 4.6 : 2.6;
+    // Bañan la sala; el detalle entre las ramas lo pone la luz horneada.
+    const fuerza = apagada ? 1.7 : 0.9;
     focos.forEach((luz, i) => {
       const mancha = manchas[i];
       luz.intensity = mancha ? fuerza * Math.min(1, 0.35 + mancha.cuantos / 14) : 0;
       if (mancha) {
-        luz.position.copy(mancha.pos);
+        const radio = Math.hypot(mancha.pos.x, mancha.pos.z) || 1;
+        luz.position.set(mancha.pos.x * (1 + 0.7 / radio), mancha.pos.y - 0.3, mancha.pos.z * (1 + 0.7 / radio));
         luz.color.copy(mancha.color);
       }
     });
     const [x, y, z] = follaje(config).copa;
-    estrella.position.set(x, y + 0.3, z + 0.5);
-    estrella.intensity = config.punta ? (apagada ? 6 : 3.5) * (config.encendido ? 1.3 : 1) : 0;
+    estrella.position.set(x, y + 0.2, z + 0.9);
+    estrella.intensity = config.punta ? (apagada ? 1.8 : 1) * (config.encendido ? 1.2 : 1) : 0;
   }
 
   function girar(radianes: number) {
     torno += radianes;
     colgado.rotation.y = torno;
+    LUZ_ARBOL.luzGiro.value = torno;
     if (arbolActual) arbolActual.rotation.y = torno;
     render.shadowMap.needsUpdate = true;
     pendiente = true;
@@ -529,13 +602,15 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   async function usar(accion: string): Promise<{ aviso?: string; cinta?: number; hecho?: "gato" | "taza" }> {
     const rincon = fondo?.rincon, mug = fondo?.taza;
     if (ocupado || !rincon || !mug) return {};
-    const objetivo = accion === "gato" ? fondo!.grupo.getObjectByProperty("userData.accion", "gato") : undefined;
+    const objetivo = accion === "gato" ? fondo!.grupo.getObjectByName("gato") : undefined;
     const sitio = accion === "taza" ? mug.grupo : accion === "gato" ? objetivo : rincon.grupo;
     const donde = new Vector3(accion === "gato" ? -5.45 : 0, 0, accion === "gato" ? 3.5 : 0);
     if (accion !== "gato" && sitio) sitio.getWorldPosition(donde);
     if (Math.hypot(donde.x - camara.position.x, donde.z - camara.position.z) > 4.8) return { aviso: "Acércate un poco más" };
 
     if (accion === "gato") {
+      if (caricia || !objetivo) return {};
+      caricia = { inicio: performance.now(), gato: objetivo };
       fondo!.acariciar?.();
       return { hecho: "gato", aviso: "Prrrr…" };
     }
@@ -579,6 +654,50 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     }
   }
 
+  /** La cara se acerca al gato y la mano recorre de la cabeza al lomo. */
+  function acariciando(t: number) {
+    const DURA = 5;
+    if (t >= DURA || !manoJugador) {
+      caricia = null;
+      manoJugador?.ocultar();
+      return;
+    }
+    const gato = caricia!.gato;
+    const centro = gato.localToWorld(new Vector3(0.02, 0.24, 0.05));
+    // Se asoma desde donde esté, siempre por delante del sofá.
+    const hacia = ojos.clone().sub(centro).setY(0).normalize();
+    const frente = new Vector3(0, 0, 1).applyQuaternion(gato.getWorldQuaternion(new Quaternion()));
+    if (hacia.dot(frente) < 0.35) hacia.copy(frente);
+    const posicion = centro.clone().addScaledVector(hacia, 0.82).setY(centro.y + 0.78);
+    const mira = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(posicion, centro, camara.up));
+    const suavizar = (k: number) => {
+      const c = Math.max(0, Math.min(1, k));
+      return c * c * (3 - 2 * c);
+    };
+    const peso = suavizar(t / 0.8) * suavizar((DURA - t) / 0.8);
+    camara.position.lerp(posicion, peso);
+    camara.quaternion.slerp(mira, peso);
+    // Tres pasadas: apoyada de la cabeza al lomo y vuelta por el aire.
+    const fase = (Math.max(0, t - 0.8) / 1.15) % 1;
+    const ida = suavizar(fase / 0.72), vuelta = suavizar((fase - 0.72) / 0.28);
+    const x = 0.17 - 0.33 * (ida - vuelta);
+    const contacto = gato.localToWorld(new Vector3(x, 0.335 + Math.max(0, x) * 0.2 + Math.sin(vuelta * Math.PI) * 0.09, 0.05));
+    manoJugador.mover(contacto, suavizar((t - 0.15) / 0.75) * suavizar((DURA - 0.1 - t) / 0.7));
+  }
+
+  /** Sentarse en el sofá que se tocó. */
+  function sentarse(clientX: number, clientY: number): boolean {
+    if (!caminante || !fondo) return false;
+    tocar(clientX, clientY);
+    let o: Object3D | null = rayo.intersectObjects([fondo.grupo, fondo.frente], true).find((t) => !(t.object instanceof Points))?.object ?? null;
+    while (o && !o.userData.asiento) o = o.parent;
+    const sitio = o?.userData.asiento as { x: number; z: number; rumbo: number } | undefined;
+    if (!sitio || Math.hypot(sitio.x - camara.position.x, sitio.z - camara.position.z) > 5) return false;
+    caminante.asiento = { ...sitio, volver: caminante.asiento?.volver ?? caminante.postura };
+    caminante.postura = { ...caminante.postura, rumbo: sitio.rumbo, cabeceo: -0.18 };
+    return true;
+  }
+
   const encenderTele = (si: boolean) => {
     fondo?.rincon?.encender(si);
     pendiente = true;
@@ -609,7 +728,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
   const ramaDe = (id: string) => objetos.get(id)?.colocacion?.anclaje.id;
 
-  return { actualizar, localizar, tocar, usar, encenderTele, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
+  return { actualizar, localizar, tocar, usar, sentarse, encenderTele, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
 }
 
 export type Motor = ReturnType<typeof crearMotor>;

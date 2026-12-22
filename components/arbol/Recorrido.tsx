@@ -4,8 +4,13 @@
 import { useEffect, useRef, useState, type PointerEvent as EventoPuntero } from "react";
 import type { Paso } from "@/lib/arbol/caminar";
 import type { Estado } from "@/lib/arbol/estado";
-import { crearCaminante, crearMotor, girarVista, type Motor } from "./motor/motor";
-import { golpecito, ronroneo, sorbo } from "@/lib/arbol/sonido";
+import { crearCaminante, crearMotor, girarVista, levantarse, saltar, type Motor } from "./motor/motor";
+import {
+  aterrizaje, casetera, chimenea, estaCallado, golpecito, interruptorClic, paso, porDistancia, ronroneo, salto,
+  sentarse, silenciar, sorbo,
+} from "@/lib/arbol/sonido";
+import { acercarRadio, pausarRadio, silenciarRadio } from "@/lib/arbol/radio";
+import Radio from "./Radio";
 import VistaFoto from "./VistaFoto";
 
 const TECLAS: Record<string, Paso> = {
@@ -28,9 +33,11 @@ type Props = {
   alPulsarLuz: () => void;
   alMeterCinta: (n: 0 | 1) => void;
   alVerPelicula: () => void;
+  /** Hay una ventana encima (película o casetes): el cuerpo se queda quieto. */
+  pausado: boolean;
 };
 
-export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, alVerPelicula }: Props) {
+export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, alVerPelicula, pausado }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
   const [caminante] = useState(crearCaminante);
@@ -39,6 +46,10 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   const [ajustes, setAjustes] = useState({ sensibilidad: 1, invertirY: false, balanceo: true });
   const [capturado, setCapturado] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [radio, setRadio] = useState(false);
+  const [sentado, setSentado] = useState(false);
+  const [sonido, setSonido] = useState(() => !estaCallado());
+  const quieto = useRef(false);
   const puesta = estado.cine?.puesta ?? null;
   const arrastre = useRef<{ x: number; y: number; recorrido: number } | null>(null);
   const foto = estado.fotos.find((f) => f.id === fotoAbierta);
@@ -59,6 +70,51 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     motor?.encenderTele(puesta !== null);
   }, [motor, puesta, estado]);
 
+  // Con un panel abierto se pierden los "soltar tecla": sin esto seguiría andando solo.
+  const detenido = pausado || radio || fotoAbierta !== null;
+  useEffect(() => {
+    quieto.current = detenido;
+    if (detenido) caminante.pasos.clear();
+  }, [detenido, caminante]);
+
+  useEffect(() => {
+    caminante.alSonar = (que) => (que === "paso" ? paso() : aterrizaje());
+  }, [caminante]);
+
+  // El botón calla todo lo del juego: fuego, pisadas, efectos, gato y radio.
+  useEffect(() => {
+    silenciar(!sonido);
+    silenciarRadio(!sonido);
+  }, [sonido]);
+
+  // Al salir, si estaba callado, la radio no debe volver a oírse de golpe.
+  useEffect(() => () => {
+    if (estaCallado()) pausarRadio();
+    silenciar(false);
+    silenciarRadio(false);
+    acercarRadio(1);
+  }, []);
+
+  // Fuego y radio se oyen según la distancia. El fuego calla durante la película.
+  useEffect(() => {
+    if (pausado) return void acercarRadio(0);
+    const fuego = chimenea();
+    const ajustar = window.setInterval(() => {
+      const { x, z } = caminante.asiento ?? caminante.postura;
+      fuego.volumen(0.6 * porDistancia(Math.hypot(x - 3, z + 2.2)));
+      acercarRadio(porDistancia(Math.hypot(x - 6.4, z - 2.2)));
+    }, 150);
+    return () => {
+      window.clearInterval(ajustar);
+      fuego.parar();
+    };
+  }, [pausado, caminante]);
+
+  const brincar = () => {
+    if (saltar(caminante)) salto();
+    setSentado(false);
+  };
+
   useEffect(() => {
     if (!aviso) return;
     const espera = window.setTimeout(() => setAviso(""), 3500);
@@ -71,11 +127,20 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
 
   useEffect(() => {
     const alTeclear = (activo: boolean) => (e: KeyboardEvent) => {
-      const paso = TECLAS[e.key.toLowerCase()];
-      if (!paso || e.target instanceof HTMLInputElement) return;
+      const hacia = TECLAS[e.key.toLowerCase()];
+      if (e.target instanceof HTMLInputElement) return;
+      // Soltar siempre cuenta; pulsar, solo si no hay un panel delante.
+      if (!activo) return void (hacia && caminante.pasos.delete(hacia));
+      if (quieto.current) return;
+      if (e.key === " ") {
+        e.preventDefault();
+        if (!e.repeat) brincar();
+        return;
+      }
+      if (!hacia) return;
       e.preventDefault();
-      if (activo) caminante.pasos.add(paso);
-      else caminante.pasos.delete(paso);
+      setSentado(false);
+      caminante.pasos.add(hacia);
     };
     const soltar = () => caminante.pasos.clear();
     const bajar = alTeclear(true);
@@ -116,18 +181,29 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     arrastre.current = null;
     if (!fue || fue.recorrido > TOQUE) return;
     const cosa = motor?.tocar(e.clientX, e.clientY);
-    if (cosa === "interruptor") return alPulsarLuz();
+    if (cosa === "interruptor") {
+      interruptorClic();
+      return alPulsarLuz();
+    }
+    if (cosa === "radio") return setRadio(true);
+    if (cosa === "sofa") {
+      if (!motor!.sentarse(e.clientX, e.clientY)) return setAviso("Acércate un poco más");
+      sentarse();
+      setSentado(true);
+      return;
+    }
     if (cosa === "tele" || (cosa === "video" && puesta !== null)) {
       if (puesta !== null) return alVerPelicula();
       return setAviso("Coge un casete y mételo en la videocasetera");
     }
     if (cosa) {
+      if (cosa === "video") casetera();
       void motor!.usar(cosa).then(({ aviso: pista, cinta, hecho }) => {
         if (pista) setAviso(pista);
         if (hecho === "gato") ronroneo();
         if (hecho === "taza") sorbo();
+        if (cosa!.startsWith("cinta")) golpecito();
         if (cinta !== undefined) {
-          golpecito();
           alMeterCinta(cinta as 0 | 1);
         }
       });
@@ -138,7 +214,9 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   };
 
   return (
-    <dialog ref={dialogo} onClose={alSalir} aria-label="Recorrer el lugar"
+    <dialog ref={dialogo}
+      // Cerrar la radio o una foto de dentro no debe sacarte del recorrido.
+      onClose={(e) => e.target === e.currentTarget && alSalir()} aria-label="Recorrer el lugar"
       className="m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-black p-0 text-[var(--texto)] outline-none">
       <canvas ref={lienzo} className="block h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
         onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={alSoltar} />
@@ -150,10 +228,17 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         className="boton-arbol absolute bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-4">
         💡 Luz
       </button>
+      <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] right-4 flex flex-col items-end gap-2">
+        <button onClick={() => setSonido(!sonido)} aria-pressed={sonido} className="boton-arbol">{sonido ? "🔊" : "🔇"} Sonido del juego</button>
+        <button onClick={brincar} className="boton-arbol">⤒ Saltar</button>
+        {sentado && (
+          <button className="boton-arbol" onClick={() => { levantarse(caminante); setSentado(false); }}>Levantarse</button>
+        )}
+      </div>
       <details className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] max-w-56 text-right text-xs">
         <summary className="boton-arbol list-none">Controles</summary>
         <div className="mt-2 flex flex-col gap-2 rounded-2xl border border-white/15 bg-[#040d24]/90 p-3 text-left">
-          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones. Toca el gato, la taza, los casetes o el interruptor.</p>
+          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; salta con la barra espaciadora. Toca el gato, la taza, los casetes, la radio, un sofá o el interruptor.</p>
           <label className="flex flex-col gap-1">
             Sensibilidad
             <input type="range" min="0.4" max="2" step="0.1" value={ajustes.sensibilidad}
@@ -190,6 +275,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         {aviso && <span className="rounded-full bg-black/65 px-4 py-2 text-sm">{aviso}</span>}
       </p>
 
+      {radio && <Radio alCerrar={() => setRadio(false)} />}
       {foto && <VistaFoto foto={foto} alCerrar={() => setFotoAbierta(null)} />}
     </dialog>
   );

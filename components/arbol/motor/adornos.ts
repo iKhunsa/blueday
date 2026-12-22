@@ -74,7 +74,7 @@ export function festonVentana(ancho = 1.9): Group {
 export function lampara(): { grupo: Group; luz: PointLight; aura: ReturnType<typeof halos> } {
   const luz = new PointLight("#ffc27a", 5, 6, 1.6);
   luz.position.set(0, 2.55, 0);
-  const aura = halos([new Vector3(0, 2.55, 0)], [new Color("#ffb45a")], 1.5, 0.35);
+  const aura = halos([new Vector3(0, 2.55, 0)], [new Color("#ffb45a")], 0.7, 0.2);
   const grupo = new Group().add(
     voxel(0.035, [
       { f: elipsoide([0, 0.04, 0], [0.3, 0.06, 0.3]), c: "#43251f", m: "satinado" },

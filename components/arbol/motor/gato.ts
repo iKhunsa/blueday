@@ -68,21 +68,6 @@ function ojos(abiertos: boolean) {
   ), 0.006);
 }
 
-/** Mano con manga, palma abajo; el brazo baja en diagonal, sin tapar al gato. */
-function mano() {
-  const piel = "#e2a982";
-  const g = new Group().add(voxel([
-    { f: elipsoide([0, 0, 0], [0.06, 0.024, 0.065]), c: piel },
-    ...[-0.042, -0.014, 0.014, 0.042].map((x): Parte => ({ f: capsula([x, 0, -0.045], [x, -0.022, -0.125], 0.0135), c: piel })),
-    { f: capsula([-0.05, -0.004, 0.01], [-0.095, -0.028, -0.045], 0.016), c: piel },
-    { f: capsula([0, 0.006, 0.05], [0.06, 0.07, 0.11], 0.038), c: piel },
-    { f: capsula([0.075, 0.085, 0.12], [0.3, 0.3, 0.22], 0.048), c: "#2d4658" },
-    { f: capsula([0.07, 0.08, 0.118], [0.09, 0.1, 0.128], 0.055), c: "#e4d5b8" },
-  ], 0.01));
-  g.visible = false;
-  return g;
-}
-
 function oreja(lado: number) {
   const g = new Group().add(voxel([
     parte(tubo([[0, 0, 0], [lado * 0.022, 0.085, -0.005]], (t) => 0.042 * (1 - t) + 0.006)),
@@ -125,9 +110,8 @@ export function gato(): { grupo: Group; animar: (t: number) => void; acariciar: 
   const agarre = new Mesh(new BoxGeometry(0.85, 0.45, 0.6), new MeshBasicMaterial({ visible: false }));
   agarre.position.set(0, 0.2, 0.08);
 
-  const caricia = mano();
-  const grupo = new Group().add(tronco, testa, ...cola, corazones, caricia, agarre);
-  grupo.userData.accion = "gato";
+  const grupo = new Group().add(tronco, testa, ...cola, corazones, agarre);
+  grupo.userData.accion = grupo.name = "gato";
 
   let desde = -10;
   const animar = (t: number) => {
@@ -151,11 +135,6 @@ export function gato(): { grupo: Group; animar: (t: number) => void; acariciar: 
       const vaiven = Math.sin(t * (0.8 + gusto * 3.2) - i * 0.28) * (0.012 + gusto * 0.045) * libre;
       tramo.position.set(base.x, base.y + Math.max(0, vaiven) * gusto * 1.6, base.z + vaiven);
     });
-    // La mano recorre de la cabeza al lomo y se retira.
-    caricia.visible = pasado < 3.8;
-    const pasada = (pasado * 0.85) % 1;
-    caricia.position.set(0.2 - pasada * 0.42, 0.325 + Math.sin(pasada * Math.PI) * 0.025 + (pasada > 0.85 ? (pasada - 0.85) * 0.5 : 0), 0.07);
-    caricia.rotation.set(0, 0, (pasada - 0.5) * 0.35);
     corazones.visible = gusto > 0.1;
     corazones.position.set(0.1, 0.42 + ((pasado * 0.16) % 0.35), 0.1);
   };

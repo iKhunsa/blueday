@@ -2,6 +2,7 @@
 // fusión voraz de las caras planas iguales. El acabado (rugosidad, metal, brillo)
 // viaja en cada vértice: un solo material para todo lo voxel.
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial } from "three";
+import { LUZ_ARBOL } from "./luzArbol";
 import { clave, type Material, type Rejilla, type Voxel } from "@/lib/arbol/voxel/rejilla";
 
 /** rugosidad, metalidad, emisión */
@@ -19,14 +20,36 @@ const ACABADOS: Record<Material, [number, number, number]> = {
 function material(realce: number) {
   const m = new MeshStandardMaterial({ vertexColors: true, envMapIntensity: 0.75 });
   m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, LUZ_ARBOL);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec3 acabado;\nvarying vec3 vAcabado;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAcabado = acabado;");
+      .replace("#include <common>", "#include <common>\nattribute vec3 acabado;\nvarying vec3 vAcabado;\nvarying vec3 vMundoLuz;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAcabado = acabado;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        vec4 mundoLuz = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          mundoLuz = instanceMatrix * mundoLuz;
+        #endif
+        vMundoLuz = (modelMatrix * mundoLuz).xyz;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vAcabado;")
+      .replace("#include <common>", `#include <common>
+        varying vec3 vAcabado;
+        varying vec3 vMundoLuz;
+        uniform highp sampler3D luzVol;
+        uniform float luzGiro, luzFuerza;
+        uniform vec3 luzMin, luzTam;`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vAcabado.x;")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vAcabado.y;")
-      .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance += diffuseColor.rgb * (vAcabado.z + ${realce.toFixed(2)});`);
+      .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance += diffuseColor.rgb * (vAcabado.z + ${realce.toFixed(2)});
+        if (luzFuerza > 0.001) {
+          float c = cos(luzGiro), s = sin(luzGiro);
+          vec3 local = vec3(c * vMundoLuz.x - s * vMundoLuz.z, vMundoLuz.y, s * vMundoLuz.x + c * vMundoLuz.z);
+          vec3 uvw = (local - luzMin) / luzTam;
+          if (all(greaterThan(uvw, vec3(0.0))) && all(lessThan(uvw, vec3(1.0)))) {
+            vec3 bombillas = texture(luzVol, uvw).rgb;
+            totalEmissiveRadiance += (diffuseColor.rgb * 1.4 + 0.045) * bombillas * bombillas * luzFuerza
+              + diffuseColor.rgb * bombillas * luzFuerza * 0.6;
+          }
+        }`);
   };
   m.customProgramCacheKey = () => `voxel-${realce}`;
   return m;

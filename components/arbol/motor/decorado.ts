@@ -9,7 +9,8 @@ import { geometria, MATERIAL_VOXEL } from "./malla";
 import { cascanueces, cuadro, festonVentana, lampara, perchero, planta, reloj } from "./adornos";
 import { exterior } from "./exterior";
 import { gato } from "./gato";
-import { rinconTele, taza } from "./interactivos";
+import { radioSala, rinconTele, taza } from "./interactivos";
+import { leerRadio } from "@/lib/arbol/radio";
 import { alfombra, chimenea, estanteria, HUECO, interruptor, mesita, puerta, sofa, ventana } from "./muebles";
 import { bloque, bloques, liso, plano, type Medida } from "./piezas3d";
 
@@ -128,6 +129,15 @@ function sala(): Escenario3D {
   const pie = lampara();
   const chocolatada = taza();
   const rincon = rinconTele();
+  const aparato = radioSala();
+  const estante = estanteria();
+  aparato.grupo.position.set(-0.1, 0.4 + 2 * 0.98, 0.1);
+  estante.add(aparato.grupo);
+  /** Un sofá en el que sentarse: dónde quedan los ojos y hacia dónde se mira. */
+  const asiento = (mueble: Group, x: number, z: number, rumbo: number) => {
+    Object.assign(mueble.userData, { accion: "sofa", asiento: { x, z, rumbo } });
+    return mueble;
+  };
   const grupo = new Group().add(
     fuera.grupo,
     suelo(),
@@ -138,8 +148,8 @@ function sala(): Escenario3D {
     en(ventana(), VENTANA_FONDO, ALTO_VENTANA, Z0 + 0.1),
     ...VENTANAS_LADO.map((z) => en(ventana(), -X + 0.1, ALTO_VENTANA, z, Math.PI / 2)),
     en(fuego.grupo, 3, 0, Z0 + 0.28),
-    en(estanteria(), X - 0.55, 0, 2.2, -Math.PI / 2),
-    en(sofa("#285a43", "#1d4231", ["#c6a15b", "#8a171d"]), -5.55, 0, 3.9, Math.PI / 2),
+    en(estante, X - 0.55, 0, 2.2, -Math.PI / 2),
+    asiento(en(sofa("#285a43", "#1d4231", ["#c6a15b", "#8a171d"]), -5.55, 0, 3.9, Math.PI / 2), -5.35, 4.65, -Math.PI / 2),
     en(mesita(), -5.4, 0, 0.3, 0.5),
     en(alfombra(4.6, 3.2), -4.1, 0.01, 4.2),
     // El gato, en el cojín del sofá.
@@ -164,7 +174,7 @@ function sala(): Escenario3D {
     en(pared(2 * X), 0, 0, Z1, Math.PI),
     en(puerta(), 3.2, 0, Z1 - 0.22, Math.PI),
     en(tecla.grupo, 1.55, 1.95, Z1 - 0.2, Math.PI),
-    en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI),
+    asiento(en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI), -2.8, 9.5, 0),
     en(mesita(), 0, 0, 9.9, 2.8),
     en(cuadro("paisaje", 0.7, 0.5), -3.6, 3.4, Z1 - 0.16, Math.PI),
     en(cuadro("corazon", 0.42, 0.42), -2, 3.5, Z1 - 0.16, Math.PI),
@@ -200,6 +210,7 @@ function sala(): Escenario3D {
       michi.animar(t);
       chocolatada.animar(t);
       rincon.animar(t);
+      aparato.animar(t, leerRadio().sonando);
     },
     pulsar: tecla.pulsar,
     acariciar: michi.acariciar,

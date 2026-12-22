@@ -46,8 +46,9 @@ export function tallaDe(id: string, y: number): Talla {
 }
 
 export const ESTILOS_LUZ: Record<string, { nombre: string; colores: string[] }> = {
-  multicolor: { nombre: "Multicolor", colores: ["#ff5348", "#ffb545", "#4fce85", "#5a9bf2"] },
-  calida: { nombre: "Blanco cálido", colores: ["#ffd489"] },
+  dorada: { nombre: "Cozy Christmas", colores: ["#ffab48", "#ffc677", "#ff9836", "#ffd79a"] },
+  multicolor: { nombre: "Multicolor", colores: ["#d9443a", "#e8a23c", "#35a66e", "#4274c9"] },
+  calida: { nombre: "Blanco cálido", colores: ["#ffb65c"] },
   azulada: { nombre: "Blanco azulado", colores: ["#dbeaff", "#8ab4f4"] },
   secuencia: { nombre: "En secuencia", colores: ["#ff5348", "#4fce85", "#ffe2a6"] },
 };

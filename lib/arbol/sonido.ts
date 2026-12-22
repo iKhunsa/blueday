@@ -9,6 +9,31 @@ function audio(): AudioContext {
   return contexto;
 }
 
+// Todo el sonido del juego pasa por aquí, para poder callarlo de una vez.
+let maestro: GainNode | null = null;
+let callado = false;
+const grabaciones = new Set<HTMLAudioElement>();
+
+function salida(): GainNode {
+  if (!maestro) {
+    maestro = audio().createGain();
+    maestro.gain.value = callado ? 0 : 1;
+    maestro.connect(audio().destination);
+  }
+  return maestro;
+}
+
+export const estaCallado = () => callado;
+
+export function silenciar(si: boolean) {
+  callado = si;
+  if (maestro) maestro.gain.value = si ? 0 : 1;
+  grabaciones.forEach((a) => (a.muted = si));
+}
+
+/** Volumen según la distancia a lo que suena: pleno al lado, casi nada al otro extremo. */
+export const porDistancia = (d: number) => Math.max(0.03, 1 / (1 + (Math.max(0, d - 1.2) / 1.8) ** 2));
+
 function nota(frecuencia: number, inicio: number, duracion: number, volumen: number, onda: OscillatorType = "sine") {
   const ctx = audio();
   const oscilador = ctx.createOscillator();
@@ -18,7 +43,7 @@ function nota(frecuencia: number, inicio: number, duracion: number, volumen: num
   oscilador.frequency.value = frecuencia;
   ganancia.gain.setValueAtTime(volumen, t);
   ganancia.gain.exponentialRampToValueAtTime(0.001, t + duracion);
-  oscilador.connect(ganancia).connect(ctx.destination);
+  oscilador.connect(ganancia).connect(salida());
   oscilador.start(t);
   oscilador.stop(t + duracion);
   return oscilador;
@@ -30,9 +55,82 @@ export function campanita() {
   nota(base * 1.5, 0.05, 0.3, 0.05);
 }
 
-/** Ronroneo: pulsos graves y seguidos. */
+/** Reproduce una grabación de public/sonidos. */
+function grabacion(nombre: string, volumen: number) {
+  const a = new Audio(`/sonidos/${nombre}.mp3`);
+  a.volume = volumen;
+  a.muted = callado;
+  grabaciones.add(a);
+  a.onended = a.onpause = () => void grabaciones.delete(a);
+  void a.play().catch(() => {});
+  return a;
+}
+
 export function ronroneo() {
-  for (let i = 0; i < 70; i++) nota(52 + (i % 2) * 6, i * 0.055, 0.05, 0.09, "sawtooth");
+  const a = grabacion("ronroneo", 0.9);
+  window.setTimeout(() => a.pause(), 5000);
+}
+
+/** El fuego en bucle. El volumen se ajusta según lo cerca que se esté. */
+export function chimenea() {
+  const a = grabacion("chimenea", 0);
+  a.loop = true;
+  return {
+    volumen: (v: number) => (a.volume = Math.max(0, Math.min(1, v))),
+    parar: () => a.pause(),
+  };
+}
+
+/** Una ráfaga corta de ruido filtrado, con entrada suave para que no chasquee. */
+function ruidoSeco(corte: number, duracion: number, volumen: number, inicio = 0, tipo: BiquadFilterType = "lowpass") {
+  const ctx = audio();
+  const bufer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duracion), ctx.sampleRate);
+  const datos = bufer.getChannelData(0);
+  const ataque = ctx.sampleRate * 0.008;
+  for (let i = 0; i < datos.length; i++) datos[i] = (Math.random() * 2 - 1) * Math.min(1, i / ataque) * (1 - i / datos.length) ** 3;
+  const fuente = ctx.createBufferSource();
+  const filtro = ctx.createBiquadFilter();
+  const ganancia = ctx.createGain();
+  fuente.buffer = bufer;
+  filtro.type = tipo;
+  filtro.frequency.value = corte;
+  ganancia.gain.value = volumen;
+  fuente.connect(filtro).connect(ganancia).connect(salida());
+  fuente.start(ctx.currentTime + inicio);
+}
+
+const entre = (a: number, b: number) => a + Math.random() * (b - a);
+let pie = 0;
+
+/**
+ * Pisada en calcetines sobre madera: talón sordo, suela que roza y, de vez en
+ * cuando, una tabla que cruje. Ninguna suena igual que la anterior.
+ */
+export function paso() {
+  pie = 1 - pie;
+  const fuerza = entre(0.7, 1.1);
+  ruidoSeco(entre(170, 260) + pie * 30, entre(0.1, 0.15), 0.11 * fuerza);
+  ruidoSeco(entre(700, 1300), entre(0.07, 0.12), 0.016 * fuerza, entre(0.035, 0.07), "bandpass");
+  if (Math.random() < 0.12) {
+    const tono = entre(150, 230);
+    nota(tono, 0.05, 0.16, 0.006, "triangle");
+    nota(tono * 1.07, 0.1, 0.14, 0.004, "triangle");
+  }
+}
+
+export const salto = () => ruidoSeco(800, 0.12, 0.05, 0, "bandpass");
+export const aterrizaje = () => {
+  ruidoSeco(190, 0.2, 0.22);
+  ruidoSeco(900, 0.1, 0.03, 0.02, "bandpass");
+};
+export const sentarse = () => ruidoSeco(500, 0.4, 0.09);
+export const interruptorClic = () => ruidoSeco(3200, 0.04, 0.14);
+
+/** El casete entra: deslizamiento y dos golpes del mecanismo. */
+export function casetera() {
+  ruidoSeco(1600, 0.45, 0.12);
+  ruidoSeco(700, 0.09, 0.22, 0.55);
+  ruidoSeco(2600, 0.05, 0.14, 0.72);
 }
 
 /** Sorbo: unas burbujas que suben. */

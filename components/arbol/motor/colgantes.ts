@@ -13,6 +13,8 @@ import { lineaDe, repartirEnLinea, type Puesto } from "@/lib/arbol/trayectorias"
 import { follaje } from "@/lib/arbol/voxel/follaje";
 import { GUIRNALDA_MODELOS } from "@/lib/arbol/voxel/guirnaldas";
 import { ESTILOS_LUZ, modeloDe, tallaDe } from "@/lib/arbol/voxel/modelos";
+import { ruido } from "@/lib/arbol/voxel/rejilla";
+import { ocupado } from "@/lib/arbol/anclajes";
 import { halos } from "./brillos";
 import { geometriaDe, malla, MATERIAL_VOXEL } from "./malla";
 
@@ -99,7 +101,7 @@ export function punta(tipo: string, config: Config, encendido: boolean): Objeto 
   // El casquillo se inserta en la copa.
   figura.position.set(x, y - 0.06, z);
   // La estrella brilla siempre; con las luces encendidas, más.
-  const aura = halos([new Vector3(x, y + 0.28, z)], [new Color("#ffd98a")], encendido ? 1.1 : 0.85, encendido ? 0.6 : 0.45);
+  const aura = halos([new Vector3(x, y + 0.28, z - 0.08)], [new Color("#ffc35c")], 0.55, encendido ? 0.25 : 0.18);
   const grupo = new Group().add(figura, aura);
   return { grupo };
 }
@@ -216,36 +218,51 @@ function guirnalda(trazo: Omit<Trazo, "id">, config: Config): Objeto {
 
 const BOMBILLA = new SphereGeometry(0.5, 8, 6).scale(0.03, 0.045, 0.03);
 const CASQUILLO = new CylinderGeometry(0.008, 0.008, 0.018, 6);
-const CASQUILLO_MATERIAL = new MeshStandardMaterial({ color: "#1d3a28", roughness: 0.6 });
+const CASQUILLO_MATERIAL = new MeshStandardMaterial({ color: "#193522", roughness: 0.6 });
 
 /** Separación entre bombillas a lo largo del cable. */
-const ENTRE_LUCES = 0.17;
+const ENTRE_LUCES = 0.125;
 
 function luces(trazo: Omit<Trazo, "id">, config: Config, encendido: boolean): Objeto {
   const { estilo } = trazo;
   const { colores } = ESTILOS_LUZ[estilo];
-  const linea = lineaDe(trazo, config, 0.035, 0.07);
+  // El cable va metido entre las hojas; las bombillas asoman.
+  const linea = lineaDe(trazo, config, 0.012, 0.05);
   const puestos = repartirEnLinea(linea, () => ENTRE_LUCES);
-  const grupo = new Group().add(cordel("#163222", 0.003, linea));
+  const grupo = new Group().add(cordel("#193522", 0.0017, linea));
   const abajo = (p: Puesto, d: number) =>
     new Matrix4().makeTranslation(p.pos.x + p.fuera.x * 0.004, p.pos.y - d, p.pos.z + p.fuera.z * 0.004);
-  grupo.add(sarta(CASQUILLO, CASQUILLO_MATERIAL, puestos.map((p) => abajo(p, 0.01)), false));
+  // Una de cada tres se cuela entre las ramas si hay hueco: da profundidad.
+  const f = follaje(config);
+  const sitios = puestos.map((p, i) => {
+    const fuera = p.pos.clone().addScaledVector(p.fuera, 0.026).setY(p.pos.y - 0.03);
+    if (i % 3) return fuera;
+    const dentro = fuera.clone().addScaledVector(p.fuera, -0.13).setY(fuera.y - 0.02);
+    if (ocupado(f, dentro.x, dentro.y, dentro.z)) return fuera;
+    grupo.add(cordel("#193522", 0.0012, [p.pos, dentro.clone().setY(dentro.y + 0.03)]));
+    return dentro;
+  });
+  const en = (p: Vector3, dy: number) => new Matrix4().makeTranslation(p.x, p.y + dy, p.z);
+  grupo.add(sarta(CASQUILLO, CASQUILLO_MATERIAL, sitios.map((p) => en(p, 0.026)), false));
   const material = new MeshBasicMaterial({ toneMapped: false });
-  const focos = sarta(BOMBILLA, material, puestos.map((p) => abajo(p, 0.036)), false);
+  const focos = sarta(BOMBILLA, material, sitios.map((p) => en(p, 0)), false);
   grupo.add(focos);
 
-  const base = puestos.map((_, i) => new Color(colores[i % colores.length]));
-  const sitios = puestos.map((p) => new Vector3().setFromMatrixPosition(abajo(p, 0.036)));
-  // La motor reparte luces reales según dónde están las bombillas.
+  const base = sitios.map((_, i) => new Color(colores[i % colores.length]));
+  // La motor hornea su luz sobre lo que tienen cerca.
   grupo.userData.focos = encendido ? sitios.map((pos, i) => ({ pos, color: base[i] })) : [];
-  if (encendido) grupo.add(halos(sitios, base, 0.34, 0.75));
-  const [grupos, ritmo] = estilo === "secuencia" ? [3, 2.6] : [5, 1.2];
+  // Resplandor óptico mínimo: la bombilla tiene que seguir viéndose como tal.
+  if (encendido) grupo.add(halos(sitios, base, 0.085, 0.3));
+
+  const secuencia = estilo === "secuencia";
   const tono = new Color();
   const animar = (t: number) => {
     base.forEach((c, i) => {
-      const onda = 0.5 + 0.5 * Math.sin(t * ritmo - ((i % grupos) * Math.PI * 2) / grupos);
-      // Por encima de 1 el bloom las recoge; apagadas quedan tenues.
-      focos.setColorAt(i, tono.copy(c).multiplyScalar(encendido ? 0.95 + 0.75 * onda : 0.4 + 0.2 * onda));
+      // Cada una respira a su ritmo, despacio; "en secuencia" hace una ola.
+      const onda = 0.5 + 0.5 * (secuencia
+        ? Math.sin(t * 2.2 - ((i % 3) * Math.PI * 2) / 3)
+        : Math.sin(t * (0.7 + ruido(i, 1, 4) * 0.7) + ruido(i, 2, 4) * 6.3));
+      focos.setColorAt(i, tono.copy(c).multiplyScalar(encendido ? (secuencia ? 0.9 + 1.2 * onda : 1.55 + 0.45 * onda) : 0.22));
     });
     if (focos.instanceColor) focos.instanceColor.needsUpdate = true;
   };

@@ -44,6 +44,11 @@ export function estanteria(): Group {
     const suelo = 0.4 + balda * 0.98;
     let x = -1.35;
     for (let i = 0; x < 1.25; i++) {
+      // En la tercera balda queda el hueco de la radio.
+      if (balda === 2 && x > -0.75 && x < 0.55) {
+        x = 0.55;
+        continue;
+      }
       const azar = (k: number) => ruido(balda * 7 + i, k, 3);
       const color = Math.floor(azar(1) * LOMOS.length);
       if (azar(2) > 0.9 && x < 0.8) {
@@ -113,7 +118,7 @@ export function chimenea(): { grupo: Group; animar: (t: number) => void } {
     l.position.set(x, 0.22, 0.42 + (i % 2) * 0.06);
     return l;
   });
-  const lumbre = new PointLight("#ff8f45", 7, 8, 1.7);
+  const lumbre = new PointLight("#ff8530", 5.5, 8, 1.7);
   lumbre.position.set(0, 0.75, 0.95);
 
   const calcetin = (x: number, color: string): Parte[] => [
@@ -136,8 +141,9 @@ export function chimenea(): { grupo: Group; animar: (t: number) => void } {
   lumbre.castShadow = true;
   lumbre.shadow.mapSize.set(512, 512);
   lumbre.shadow.bias = -0.004;
+  lumbre.shadow.radius = 6;
   const llamitas = [-1.05, -0.86, 1.02].map((x, i) => new Vector3(x, 2.9 + (i % 2) * 0.12, 0.25));
-  grupo.add(...llamas, lumbre, halos(llamitas, llamitas.map(() => new Color("#ffb45a")), 0.45, 0.8));
+  grupo.add(...llamas, lumbre, halos(llamitas, llamitas.map(() => new Color("#ff9a40")), 0.16, 0.4));
 
   return {
     grupo,
@@ -210,7 +216,7 @@ export function puerta(): Group {
 /** Mesita con taza humeante, libro y vela. */
 export function mesita(): Group {
   const madera: Parte["c"] = (x) => (Math.floor(x * 6 + 30) % 2 ? "#643c2d" : "#6e4432");
-  const vela = halos([new Vector3(0.34, 1.08, 0.2)], [new Color("#ffb45a")], 0.4, 0.8);
+  const vela = halos([new Vector3(0.34, 1.08, 0.2)], [new Color("#ff9a40")], 0.14, 0.4);
   return new Group().add(vela, voxel(0.035, [
     { f: caja([0, 0.72, 0], [0.55, 0.05, 0.4], 0.02), c: madera, m: "satinado" },
     ...[-0.45, 0.45].flatMap((x) => [-0.3, 0.3].map((z): Parte => ({ f: caja([x, 0.34, z], [0.045, 0.35, 0.045]), c: "#43251f" }))),
