@@ -557,7 +557,8 @@ Mañana es Nochebuena y yo ando agradecido por adelantado: hay años que te dan 
 **Nochebuena.** Que esta noche te abrace todo lo que amas, y donde no alcancen los brazos llegue lo mío: te amo hasta donde no llegan los mapas, mi niña. ✨
 
 ## 2026-12-25
-**Feliz Navidad, gatita.** No estuve bajo tu árbol, pero revisa bien entre los regalos: todo lo que te deseo ya viene en camino, y yo con ello. 🐈‍⬛
+[youtube: https://youtu.be/b0LDL-DQfFM?si=DZTia3tMUAUa8Lz6]
+¡Feliz Navidad, amore mio! Que esta sea la primera Navidad de muchas más… esta Navidad no estuve bajo tu árbol, pero revisa bien entre los regalos: todo lo que te deseo ya viene en camino, y yo con ello. 🐈‍⬛
 
 ## 2026-12-26
 Pasó la fiesta y quedó lo importante: la casa tranquila, el corazón lleno. Tú me haces sentir así todos los días, como un 26 de diciembre en paz.
