@@ -81,7 +81,7 @@ export function estanteria(): Group {
 const ladrillos = ["#8b4a38", "#9a5741", "#7c3f31"];
 
 /** Chimenea con ladrillo en relieve, leña, brasas, fuego y calcetines. */
-export function chimenea(): { grupo: Group; animar: (t: number) => void } {
+export function chimenea(): { grupo: Group; animar: (t: number) => void; avivar: () => void } {
   const porTono = ladrillos.map(() => [] as [Medida, Medida][]);
   for (let fila = 0; fila < 14; fila++)
     for (let i = 0; i < 8; i++) {
@@ -143,16 +143,30 @@ export function chimenea(): { grupo: Group; animar: (t: number) => void } {
   lumbre.shadow.bias = -0.004;
   lumbre.shadow.radius = 6;
   const llamitas = [-1.05, -0.86, 1.02].map((x, i) => new Vector3(x, 2.9 + (i % 2) * 0.12, 0.25));
+  // Zonas de toque: las dos medias y la boca del hogar.
+  const zona = (accion: string, tam: [number, number, number], x: number, y: number, z: number) => {
+    const m = new Mesh(new BoxGeometry(...tam), new MeshBasicMaterial({ visible: false }));
+    m.position.set(x, y, z);
+    m.userData.accion = accion;
+    grupo.add(m);
+  };
+  zona("media", [0.5, 0.85, 0.35], -0.85, 2.05, 0.58);
+  zona("media", [0.5, 0.85, 0.35], 1.05, 2.05, 0.58);
+  zona("fuego", [1.3, 1.3, 0.4], 0, 0.7, 0.42);
   grupo.add(...llamas, lumbre, halos(llamitas, llamitas.map(() => new Color("#ff9a40")), 0.16, 0.4));
 
+  let avivado = -100;
   return {
     grupo,
+    /** Con leña nueva el fuego crece y baja poco a poco. */
+    avivar: () => void (avivado = performance.now() / 1000),
     animar: (t) => {
+      const brio = 1 + 0.7 * Math.exp(-(performance.now() / 1000 - avivado) / 7);
       llamas.forEach((l, i) => {
-        l.scale.set(1 - 0.12 * Math.sin(t * 7 + i), 0.82 + 0.22 * Math.sin(t * 6 + i * 2.1) + 0.1 * Math.sin(t * 13 + i), 1);
+        l.scale.set(1 - 0.12 * Math.sin(t * 7 + i), (0.82 + 0.22 * Math.sin(t * 6 + i * 2.1) + 0.1 * Math.sin(t * 13 + i)) * brio, 1);
         l.rotation.z = Math.sin(t * 3.3 + i * 1.3) * 0.09;
       });
-      lumbre.intensity = 7 + Math.sin(t * 9) * 0.8 + Math.sin(t * 17) * 0.5;
+      lumbre.intensity = (5.5 + Math.sin(t * 9) * 0.6 + Math.sin(t * 17) * 0.4) * brio;
     },
   };
 }

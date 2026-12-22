@@ -1,7 +1,9 @@
 // Las cosas que hacen que la sala parezca vivida: cuadros, reloj, lámpara de pie,
 // plantas, perchero, cascanueces, guirnaldas sobre las ventanas. Cada uno mira a
 // +Z; los de pared tienen el dorso en z = 0 y los de suelo se apoyan en y = 0.
-import { Color, Group, PointLight, Vector3 } from "three";
+import { Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, SRGBColorSpace, TextureLoader, Vector3 } from "three";
+import { urlFoto } from "@/lib/arbol/imagen";
+import { gorro } from "./sorpresas";
 import { caja, capsula, elipsoide, esfera, restar, toro, tubo } from "@/lib/arbol/voxel/formas";
 import { ruido, voxelizar, type Parte, type Vec3 } from "@/lib/arbol/voxel/rejilla";
 import { halos } from "./brillos";
@@ -30,11 +32,38 @@ export function cuadro(motivo: "paisaje" | "casita" | "corazon", w = 0.55, h = 0
     if (v < 0.25 - Math.abs(u + 0.3) * 1.4 || v < 0.45 - Math.abs(u - 0.35) * 1.6) return "#285a43";
     return Math.hypot(u - 0.45, v - 0.55) < 0.17 ? "#f4ecc8" : "#2b4775";
   };
-  return new Group().add(voxel(0.022, [
+  const grupo = new Group().add(voxel(0.022, [
     bloque([0, 0, 0.02], [w, h, 0.012], pintura),
     marco([0, h + 0.03, 0.035], [w + 0.06, 0.035, 0.03]), marco([0, -h - 0.03, 0.035], [w + 0.06, 0.035, 0.03]),
     marco([w + 0.03, 0, 0.035], [0.035, h, 0.03]), marco([-w - 0.03, 0, 0.035], [0.035, h, 0.03]),
   ]));
+  // Si se le sube una foto, tapa la pintura.
+  const lienzo = new Mesh(new PlaneGeometry(w * 2, h * 2), new MeshStandardMaterial({ roughness: 0.6 }));
+  lienzo.position.z = 0.046;
+  lienzo.visible = false;
+  grupo.add(lienzo);
+  let puesta = "";
+  grupo.userData.accion = "cuadro";
+  grupo.userData.foto = (fotoId = "") => {
+    if (fotoId === puesta) return;
+    puesta = fotoId;
+    lienzo.visible = false;
+    if (!fotoId) return;
+    new TextureLoader().load(urlFoto(fotoId), (textura) => {
+      if (puesta !== fotoId) return;
+      textura.colorSpace = SRGBColorSpace;
+      // Recorte centrado, sin deformar.
+      const imagen = textura.image as HTMLImageElement;
+      const sobra = imagen.width / imagen.height / (w / h);
+      textura.repeat.set(Math.min(1, 1 / sobra), Math.min(1, sobra));
+      textura.offset.set((1 - textura.repeat.x) / 2, (1 - textura.repeat.y) / 2);
+      lienzo.material.map?.dispose();
+      lienzo.material.map = textura;
+      lienzo.material.needsUpdate = true;
+      lienzo.visible = true;
+    });
+  };
+  return grupo;
 }
 
 export function reloj(): Group {
@@ -70,23 +99,33 @@ export function festonVentana(ancho = 1.9): Group {
   ]));
 }
 
-/** Lámpara de pie con pantalla de tela; devuelve su luz para poder apagarla. */
-export function lampara(): { grupo: Group; luz: PointLight; aura: ReturnType<typeof halos> } {
+/** Lámpara de pie con pantalla de tela; se enciende y se apaga. */
+export function lampara(): { grupo: Group; encender: (si: boolean) => void } {
   const luz = new PointLight("#ffc27a", 5, 6, 1.6);
   luz.position.set(0, 2.55, 0);
   const aura = halos([new Vector3(0, 2.55, 0)], [new Color("#ffb45a")], 0.7, 0.2);
+  const pantalla = (m: Parte["m"]) => voxel(0.035, [{
+    f: restar(tubo([[0, 2.38, 0], [0, 2.86, 0]], (t) => 0.42 - t * 0.17), tubo([[0, 2.3, 0], [0, 2.95, 0]], (t) => 0.37 - t * 0.17)),
+    c: (_x, y) => (y < 2.45 || y > 2.8 ? "#c6a15b" : "#f4d9a4"), m,
+  }]);
+  const [encendida, apagada] = [pantalla("luz"), pantalla("tela")];
+  apagada.visible = false;
   const grupo = new Group().add(
     voxel(0.035, [
       { f: elipsoide([0, 0.04, 0], [0.3, 0.06, 0.3]), c: "#43251f", m: "satinado" },
       { f: tubo([[0, 0, 0], [0, 2.4, 0]], 0.04), c: "#c6a15b", m: "metal" },
-      {
-        f: restar(tubo([[0, 2.38, 0], [0, 2.86, 0]], (t) => 0.42 - t * 0.17), tubo([[0, 2.3, 0], [0, 2.95, 0]], (t) => 0.37 - t * 0.17)),
-        c: (_x, y) => (y < 2.45 || y > 2.8 ? "#c6a15b" : "#f4d9a4"), m: "luz",
-      },
     ]),
-    luz, aura,
+    encendida, apagada, luz, aura,
   );
-  return { grupo, luz, aura };
+  grupo.userData.accion = "lampara";
+  return {
+    grupo,
+    encender(si) {
+      luz.intensity = si ? 5 : 0;
+      encendida.visible = aura.visible = si;
+      apagada.visible = !si;
+    },
+  };
 }
 
 export function planta(flor = true): Group {
@@ -103,8 +142,8 @@ export function planta(flor = true): Group {
   ]));
 }
 
-export function cascanueces(): Group {
-  return new Group().add(voxel(0.022, [
+export function cascanueces() {
+  const cuerpo = voxel(0.022, [
     bloque([0, 0.04, 0], [0.19, 0.04, 0.13], "#285a43"),
     ...[-0.07, 0.07].flatMap((x): Parte[] => [
       bloque([x, 0.13, 0.02], [0.055, 0.05, 0.08], "#161b26", "satinado"),
@@ -115,18 +154,38 @@ export function cascanueces(): Group {
     bloque([0, 0.49, 0.1], [0.155, 0.025, 0.012], "#161b26"),
     ...[-0.2, 0.2].map((x) => bloque([x, 0.6, 0], [0.045, 0.16, 0.055], "#8a171d", "tela")),
     bloque([0, 0.91, 0], [0.115, 0.12, 0.095], "#e8b98f"),
-    bloque([0, 0.84, 0.095], [0.1, 0.06, 0.02], "#f2ead8"),
     bloque([0, 0.9, 0.11], [0.08, 0.018, 0.012], "#43251f"),
     ...[-0.05, 0.05].map((x) => bloque([x, 0.96, 0.1], [0.018, 0.018, 0.012], "#161b26")),
     bloque([0, 1.16, 0], [0.13, 0.14, 0.11], "#161b26", "satinado"),
     bloque([0, 1.06, 0.01], [0.14, 0.02, 0.12], "#c6a15b", "metal"),
     { f: esfera([0, 1.34, 0], 0.045), c: "#b11112" },
-  ]));
+  ]);
+  const mandibula = voxel(0.022, [bloque([0, 0.84, 0.095], [0.1, 0.05, 0.025], "#f2ead8"), bloque([0, 0.86, 0.12], [0.07, 0.012, 0.008], "#8a3a3a")]);
+  const figura = new Group().add(cuerpo, mandibula);
+  const grupo = new Group().add(figura);
+  grupo.userData.accion = "cascanueces";
+  let desde = -10, baile = false;
+  return {
+    grupo,
+    /** Parte una nuez; `bailar` si toca celebrarlo. */
+    comer(bailar: boolean) {
+      desde = performance.now() / 1000;
+      baile = bailar;
+    },
+    animar() {
+      const t = performance.now() / 1000 - desde;
+      // Abre, espera la nuez y muerde.
+      mandibula.position.y = t < 0.55 ? -0.09 * Math.min(1, t * 5) : -0.09 * Math.max(0, 1 - (t - 0.55) * 14);
+      const salta = t > 0.6 && t < (baile ? 2.8 : 1.1);
+      figura.position.y = salta ? Math.abs(Math.sin((t - 0.6) * 9)) * 0.12 : 0;
+      figura.rotation.y = salta && baile ? (t - 0.6) * 5.7 : 0;
+    },
+  };
 }
 
 /** Perchero con gorro, bufanda y abrigo, junto a la puerta. */
-export function perchero(): Group {
-  return new Group().add(voxel(0.035, [
+export function perchero() {
+  const grupo = new Group().add(voxel(0.035, [
     { f: elipsoide([0, 0.04, 0], [0.32, 0.06, 0.32]), c: "#43251f", m: "satinado" },
     { f: tubo([[0, 0, 0], [0, 3.1, 0]], 0.055), c: "#5b3a26", m: "satinado" },
     ...[0, 1, 2, 3].map((i): Parte => {
@@ -135,7 +194,11 @@ export function perchero(): Group {
     }),
     { f: tubo([[0.14, 2.9, 0.26], [0.18, 1.65, 0.3]], (t) => 0.14 + t * 0.14), c: "#2d4658", m: "tela" },
     { f: tubo([[-0.26, 3.0, 0.1], [-0.3, 2.2, 0.18]], 0.06), c: (_x, y) => (Math.floor(y * 9) % 2 ? "#a3232b" : "#e4d5b8"), m: "tela" },
-    { f: elipsoide([0.02, 3.2, -0.08], [0.2, 0.14, 0.2]), c: "#8a171d", m: "tela" },
-    { f: esfera([0.02, 3.38, -0.08], 0.07), c: "#f2ead8", m: "tela" },
   ]));
+  const sombrero = gorro();
+  sombrero.position.set(0.02, 3.08, -0.04);
+  sombrero.scale.setScalar(1.3);
+  grupo.add(sombrero);
+  grupo.userData.accion = "perchero";
+  return { grupo, gorro: sombrero };
 }

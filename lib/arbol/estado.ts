@@ -26,7 +26,6 @@ export const LUCES = ["multicolor", "calida", "azulada", "secuencia", "dorada"] 
 export const FORMAS = ["clasico", "nevado", "azul", "alto", "mesa"] as const;
 export const TAMANOS = ["grande", "mediano"] as const;
 export const FALDAS = ["roja", "escocesa", "blanca", "verde", "estrellas", "rayas"] as const;
-export const ESCENAS = ["sala", "noche"] as const;
 
 export const LIMITES = { items: 300, trazos: 60, fotos: 40, puntos: 400, texto: 80, operaciones: 500 } as const;
 
@@ -43,10 +42,15 @@ export type Config = {
   tamano: (typeof TAMANOS)[number];
   falda: (typeof FALDAS)[number];
   punta: (typeof PUNTAS)[number] | null;
-  escena: (typeof ESCENAS)[number];
   encendido: boolean;
   /** Luz del techo de la sala. */
   luz: boolean;
+  /** Foto que entrega Papá Noel (identificador de la subida; vacío si no hay). */
+  regalo: string;
+  /** La lámpara de pie junto al sofá. */
+  lampara: boolean;
+  /** Fotos puestas en los cuadros: cuadro → foto. */
+  cuadros: Record<string, string>;
 };
 
 export type Colecciones = { items: Item[]; trazos: Trazo[]; fotos: Foto[] };
@@ -66,9 +70,11 @@ export const CONFIG_INICIAL: Config = {
   tamano: "grande",
   falda: "roja",
   punta: null,
-  escena: "sala",
   encendido: false,
   luz: true,
+  regalo: "",
+  lampara: true,
+  cuadros: {},
 };
 
 export const estadoVacio = (): Estado => ({ config: { ...CONFIG_INICIAL }, cine: CINE_INICIAL, items: [], trazos: [], fotos: [] });
@@ -158,9 +164,11 @@ const VALORES_CONFIG: { [K in keyof Config]: (v: unknown) => boolean } = {
   tamano: (v) => esUno(TAMANOS, v),
   falda: (v) => esUno(FALDAS, v),
   punta: (v) => v === null || esUno(PUNTAS, v),
-  escena: (v) => esUno(ESCENAS, v),
   encendido: (v) => typeof v === "boolean",
   luz: (v) => typeof v === "boolean",
+  regalo: (v) => v === "" || esId(v),
+  lampara: (v) => typeof v === "boolean",
+  cuadros: (v) => esObjeto(v) && Object.keys(v).length <= 16 && Object.entries(v).every(([k, f]) => esId(k) && esId(f)),
 };
 
 export function validarOperacion(op: unknown): Operacion | null {

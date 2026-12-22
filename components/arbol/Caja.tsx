@@ -107,7 +107,6 @@ export default function Caja(props: Props) {
       { titulo: "Forma", opciones: ajustes("forma", FORMAS, (v) => NOMBRES_FORMA[v]) },
       { titulo: "Tamaño", opciones: ajustes("tamano", TAMANOS, (v) => NOMBRES_TAMANO[v]) },
       { titulo: "Falda", opciones: ajustes("falda", FALDAS, (v) => ESTILOS_FALDA[v].nombre) },
-      { titulo: "Escena", opciones: ajustes("escena", ["sala", "noche"], (v) => (v === "sala" ? "Sala" : "Noche nevada")) },
     ],
   };
 

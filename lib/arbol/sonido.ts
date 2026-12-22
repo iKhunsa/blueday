@@ -176,3 +176,55 @@ export function melodia(): () => void {
     sonando.forEach((o) => o.stop());
   };
 }
+
+// ---- sorpresas ----
+
+/** "¡Jo, jo, jo!": tres sílabas graves que bajan. */
+export function jojojo() {
+  [0, 0.42, 0.84].forEach((t, i) => {
+    nota(165 - i * 12, t, 0.3, 0.09, "sawtooth");
+    nota(330 - i * 24, t, 0.22, 0.035, "triangle");
+    ruidoSeco(900, 0.09, 0.05, t, "bandpass");
+  });
+}
+
+export function cascabeles() {
+  for (let i = 0; i < 14; i++) nota(1600 + Math.random() * 900, i * 0.09, 0.14, 0.022);
+}
+
+export function lena() {
+  ruidoSeco(240, 0.22, 0.26);
+  for (let i = 0; i < 18; i++) ruidoSeco(2000 + Math.random() * 2500, 0.03, 0.09, 0.1 + Math.random() * 1.3, "bandpass");
+}
+
+export function estallido() {
+  ruidoSeco(1500, 0.14, 0.22);
+  [0, 4, 7, 12, 16].forEach((s, i) => nota(784 * 2 ** (s / 12), 0.08 + i * 0.07, 0.35, 0.04, "triangle"));
+}
+
+export function crac() {
+  ruidoSeco(3000, 0.05, 0.35, 0, "bandpass");
+  ruidoSeco(1200, 0.08, 0.2, 0.04);
+}
+
+/** Toque de tambor y corneta del cascanueces. */
+export function marcha() {
+  [0, 0, 7, 7, 12].forEach((s, i) => {
+    nota(392 * 2 ** (s / 12), i * 0.14, 0.13, 0.04, "square");
+    ruidoSeco(1800, 0.05, 0.08, i * 0.14, "bandpass");
+  });
+}
+
+export const madera = () => {
+  nota(190, 0, 0.12, 0.05, "triangle");
+  nota(150, 0.18, 0.12, 0.035, "triangle");
+};
+
+export const tela = () => ruidoSeco(1100, 0.28, 0.07, 0, "bandpass");
+
+/** Golpe de mazo sobre el cincel, con su viruta. */
+export function tallar() {
+  ruidoSeco(1900 + Math.random() * 700, 0.05, 0.2, 0, "bandpass");
+  nota(210 + Math.random() * 60, 0, 0.09, 0.035, "triangle");
+  ruidoSeco(3600, 0.11, 0.035, 0.05, "bandpass");
+}

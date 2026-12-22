@@ -1,15 +1,13 @@
-// Las dos escenas. `frente` es lo que queda detrás de la cámara del editor y
+// La sala. `frente` es lo que queda detrás de la cámara del editor y
 // solo se ve al recorrer el lugar en primera persona.
-import { BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Points, PointsMaterial } from "three";
+import { Group } from "three";
 import type { Zona } from "@/lib/arbol/caminar";
-import type { Config } from "@/lib/arbol/estado";
-import { curva, tubo } from "@/lib/arbol/voxel/formas";
-import { ruido, voxelizar, type Vec3 } from "@/lib/arbol/voxel/rejilla";
-import { geometria, MATERIAL_VOXEL } from "./malla";
+import { ruido } from "@/lib/arbol/voxel/rejilla";
 import { cascanueces, cuadro, festonVentana, lampara, perchero, planta, reloj } from "./adornos";
 import { exterior } from "./exterior";
 import { gato } from "./gato";
 import { radioSala, rinconTele, taza } from "./interactivos";
+import { tocon } from "./talla";
 import { leerRadio } from "@/lib/arbol/radio";
 import { alfombra, chimenea, estanteria, HUECO, interruptor, mesita, puerta, sofa, ventana } from "./muebles";
 import { bloque, bloques, liso, plano, type Medida } from "./piezas3d";
@@ -23,6 +21,12 @@ export type Escenario3D = {
   /** Coloca la tecla del interruptor, si la escena tiene uno. */
   pulsar?: (encendida: boolean) => void;
   acariciar?: () => void;
+  avivar?: () => void;
+  lampara?: (encendida: boolean) => void;
+  cascanueces?: (bailar: boolean) => void;
+  /** El gorro que cuelga del perchero. */
+  gorro?: Group;
+  talla?: ReturnType<typeof tocon>;
   taza?: ReturnType<typeof taza>;
   rincon?: ReturnType<typeof rinconTele>;
 };
@@ -94,32 +98,6 @@ function pared(ancho: number, huecos: number[] = []): Group {
   );
 }
 
-let pinoVoxel: BufferGeometry | null = null;
-
-/** Pino nevado sencillo, compartido por el exterior de la sala y la noche nevada. */
-function geometriaPino() {
-  return (pinoVoxel ??= geometria(voxelizar(0.16, [
-    { f: tubo([[0, 0, 0], [0, 0.6, 0]], 0.18), c: "#43251f" },
-    ...[0, 1, 2, 3].map((n) => ({
-      f: tubo(curva((t): Vec3 => [0, 0.5 + n * 0.85 + t * 1.3, 0], 8), (t) => (1.45 - n * 0.27) * (1 - t) + 0.08),
-      c: (x: number, y: number, z: number) => (ruido(Math.round(x * 6), Math.round(y * 6), Math.round(z * 6)) > 0.83 ? "#dfe9f4" : "#1c4a3a"),
-    })),
-  ])));
-}
-
-function bosque(lugares: { x: number; y?: number; z: number; e: number }[]): InstancedMesh {
-  const salida = new InstancedMesh(geometriaPino(), MATERIAL_VOXEL, lugares.length);
-  lugares.forEach((l, i) => salida.setMatrixAt(i, new Matrix4().makeScale(l.e, l.e, l.e).setPosition(l.x, l.y ?? 0, l.z)));
-  salida.computeBoundingSphere();
-  return salida;
-}
-
-const nube = (cuantos: number, punto: (i: number) => Vec3, tam: number) =>
-  new Points(
-    new BufferGeometry().setAttribute("position", new Float32BufferAttribute(Array.from({ length: cuantos }, (_, i) => punto(i)).flat(), 3)),
-    new PointsMaterial({ color: "#eaf2fb", size: tam }),
-  );
-
 function sala(): Escenario3D {
   const fuego = chimenea();
   const largo = Z1 - Z0, medio = (Z0 + Z1) / 2;
@@ -127,6 +105,14 @@ function sala(): Escenario3D {
   const tecla = interruptor();
   const michi = gato();
   const pie = lampara();
+  const soldado = cascanueces();
+  const colgador = perchero();
+  const taller = tocon();
+  /** Cada cuadro con su nombre, para guardar qué foto lleva. */
+  const nombrar = (g: Group, nombre: string) => {
+    g.userData.cuadro = nombre;
+    return g;
+  };
   const chocolatada = taza();
   const rincon = rinconTele();
   const aparato = radioSala();
@@ -159,16 +145,17 @@ function sala(): Escenario3D {
     en(chocolatada.grupo, -5.555, 0.775, 0.476, 2.6),
     en(rincon.grupo, X - 0.62, 0, 6.3, -Math.PI / 2),
     en(planta(), -6.3, 0, -2),
-    en(cascanueces(), 4.85, 0, -2.15),
-    en(cuadro("corazon"), 3, 4.75, Z0 + 0.16),
-    en(cuadro("paisaje", 0.75, 0.55), -5.3, 4.05, Z0 + 0.16),
-    en(cuadro("casita", 0.4, 0.5), 5.75, 2.75, Z0 + 0.16),
+    en(soldado.grupo, 4.85, 0, -2.15),
+    en(taller.grupo, 5.85, 0, -1.7, -0.3),
+    en(nombrar(cuadro("corazon"), "c1"), 3, 4.75, Z0 + 0.16),
+    en(nombrar(cuadro("paisaje", 0.75, 0.55), "c2"), -5.3, 4.05, Z0 + 0.16),
+    en(nombrar(cuadro("casita", 0.4, 0.5), "c3"), 5.75, 2.75, Z0 + 0.16),
     en(reloj(), 5.6, 4.45, Z0 + 0.14),
     en(festonVentana(), VENTANA_FONDO, 4.98, Z0 + 0.36),
     ...VENTANAS_LADO.map((z) => en(festonVentana(), -X + 0.36, 4.98, z, Math.PI / 2)),
-    en(cuadro("casita"), -X + 0.16, 3.2, 3.9, Math.PI / 2),
-    en(cuadro("paisaje", 0.8, 0.55), X - 0.16, 3.7, 6.3, -Math.PI / 2),
-    en(cuadro("corazon", 0.4, 0.4), X - 0.16, 3.2, 8.7, -Math.PI / 2),
+    en(nombrar(cuadro("casita"), "c4"), -X + 0.16, 3.2, 3.9, Math.PI / 2),
+    en(nombrar(cuadro("paisaje", 0.8, 0.55), "c5"), X - 0.16, 3.7, 6.3, -Math.PI / 2),
+    en(nombrar(cuadro("corazon", 0.4, 0.4), "c6"), X - 0.16, 3.2, 8.7, -Math.PI / 2),
   );
   const frente = new Group().add(
     en(pared(2 * X), 0, 0, Z1, Math.PI),
@@ -176,11 +163,11 @@ function sala(): Escenario3D {
     en(tecla.grupo, 1.55, 1.95, Z1 - 0.2, Math.PI),
     asiento(en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI), -2.8, 9.5, 0),
     en(mesita(), 0, 0, 9.9, 2.8),
-    en(cuadro("paisaje", 0.7, 0.5), -3.6, 3.4, Z1 - 0.16, Math.PI),
-    en(cuadro("corazon", 0.42, 0.42), -2, 3.5, Z1 - 0.16, Math.PI),
+    en(nombrar(cuadro("paisaje", 0.7, 0.5), "c7"), -3.6, 3.4, Z1 - 0.16, Math.PI),
+    en(nombrar(cuadro("corazon", 0.42, 0.42), "c8"), -2, 3.5, Z1 - 0.16, Math.PI),
     en(reloj(), -0.4, 4.2, Z1 - 0.14, Math.PI),
     en(festonVentana(2.4), 3.2, 4.75, Z1 - 0.45, Math.PI),
-    en(perchero(), 5.4, 0, 10.2, -0.6),
+    en(colgador.grupo, 5.4, 0, 10.2, -0.6),
     en(planta(false), 6.3, 0, 8.9),
     bloque([2 * X, 0.2, largo], [0, ALTO_SALA + 0.1, medio], liso("#3a241c")),
     bloques([Z0 + 2, medio, Z1 - 2].map((z): [Medida, Medida] => [[2 * X, 0.3, 0.42], [0, ALTO_SALA - 0.15, z]]), liso("#643c2d")),
@@ -200,6 +187,7 @@ function sala(): Escenario3D {
         { x0: -0.6, x1: 0.6, z0: 9.4, z1: 10.4 }, // mesita frontal
         { x0: -6.6, x1: -5.9, z0: 6.5, z1: 7.2 }, // lámpara
         { x0: 4.6, x1: 5.1, z0: -2.7, z1: -1.95 }, // cascanueces
+        { x0: 5.5, x1: 6.2, z0: -2.05, z1: -1.35 }, // tocón
         { x0: 5.05, x1: 5.75, z0: 9.85, z1: 10.55 }, // perchero
         { x0: 5.95, x1: 6.65, z0: 8.55, z1: 9.25 }, // planta
       ],
@@ -208,45 +196,21 @@ function sala(): Escenario3D {
       fuego.animar(t);
       fuera.animar(t);
       michi.animar(t);
+      soldado.animar();
       chocolatada.animar(t);
       rincon.animar(t);
       aparato.animar(t, leerRadio().sonando);
     },
     pulsar: tecla.pulsar,
     acariciar: michi.acariciar,
+    avivar: fuego.avivar,
+    lampara: pie.encender,
+    cascanueces: soldado.comer,
+    gorro: colgador.gorro,
+    talla: taller,
     taza: chocolatada,
     rincon,
   };
 }
 
-function nevada(): Escenario3D {
-  const lugares = Array.from({ length: 30 }, (_, i) => {
-    const a = (i / 30) * Math.PI * 2;
-    const r = 11 + ruido(i, 2, 3) * 5;
-    return { x: Math.sin(a) * r, z: Math.cos(a) * r, e: 0.8 + ruido(i, 4, 5) * 0.7, claro: Math.cos(a) > 0.75 };
-  }).filter((l) => !l.claro);
-
-  const copos = nube(600, (i) => [(ruido(i, 1, 2) - 0.5) * 26, ruido(i, 3, 4) * 8, ruido(i, 5, 6) * 18 - 8], 0.05);
-  const copias = [copos, copos.clone()];
-  const nieve = liso("#8d9fbd", { roughness: 0.75 });
-  const grupo = new Group().add(
-    bloque([50, 0.3, 50], [0, -0.15, 0], nieve),
-    bloques(Array.from({ length: 70 }, (_, i): [Medida, Medida] => {
-      const a = i * 2.4, r = 3.2 + ruido(i, 8, 8) * 9;
-      return [[0.5 + ruido(i, 1, 9), 0.1, 0.5 + ruido(i, 2, 9)], [Math.sin(a) * r, 0.03, Math.cos(a) * r]];
-    }), nieve),
-    bosque(lugares),
-    nube(220, (i) => [(ruido(i, 1, 2) - 0.5) * 26, ruido(i, 3, 4) * 14, -15], 0.06),
-    ...copias,
-    bloques([[[0.8, 0.5, 0.1], [2.6, 5.6, -10]], [[0.5, 0.8, 0.1], [2.6, 5.6, -10]], [[0.68, 0.68, 0.09], [2.6, 5.6, -10]]], plano("#f4ecc8", 1.2)),
-  );
-  return {
-    grupo,
-    frente: new Group(),
-    zona: { x0: -9, x1: 9, z0: -8, z1: 10, solidos: [] },
-    // Dos copias de la nieve, una sobre otra, para que caiga sin cortes.
-    animar: (t) => copias.forEach((c, i) => (c.position.y = i * 8 - ((t * 0.45) % 8))),
-  };
-}
-
-export const escenario = (escena: Config["escena"]): Escenario3D => (escena === "sala" ? sala() : nevada());
+export const escenario = sala;

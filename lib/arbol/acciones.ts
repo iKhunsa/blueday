@@ -88,7 +88,7 @@ export const empezarDeNuevo = (estado: Estado): Operacion[] => [
   ...(["items", "trazos", "fotos"] as const).flatMap((coleccion) =>
     estado[coleccion].map(({ id }): Operacion => ({ t: "quitar", coleccion, id })),
   ),
-  { t: "config", cambios: { ...CONFIG_INICIAL, escena: estado.config.escena } },
+  { t: "config", cambios: CONFIG_INICIAL },
 ];
 
 /** Ramas repartidas, exteriores y con aire debajo. */

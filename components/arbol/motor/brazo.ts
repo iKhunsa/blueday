@@ -60,11 +60,14 @@ function tramo(largo: number, grueso: number, fino: number, puno: boolean) {
   ]);
 }
 
-export function brazo(camara: PerspectiveCamera) {
+export function brazo(camara: PerspectiveCamera, zurdo = false) {
+  /** El brazo izquierdo es el mismo, reflejado. */
+  const signo = zurdo ? -1 : 1;
+  const origen = new Vector3(HOMBRO.x * signo, HOMBRO.y, HOMBRO.z);
   const superior = tramo(BRAZO, 0.085, 0.07, false);
   const inferior = tramo(ANTEBRAZO, 0.07, 0.046, true);
   const palma = mano();
-  palma.scale.setScalar(1.3);
+  palma.scale.set(1.3 * signo, 1.3, 1.3);
   const grupo = new Group().add(superior, inferior, palma);
   grupo.visible = false;
   camara.add(grupo);
@@ -86,25 +89,25 @@ export function brazo(camara: PerspectiveCamera) {
    * `contacto`: punto del pelaje (mundo) donde va la palma. `cerca` 0..1 la trae
    * desde abajo de la pantalla hasta él.
    */
-  function mover(contacto: Vector3, cerca: number) {
+  function mover(contacto: Vector3, cerca: number, conSombra = true): Vector3 {
     grupo.visible = cerca > 0.001;
     camara.updateMatrixWorld();
     q.copy(camara.quaternion).invert();
     const destino = camara.worldToLocal(contacto.clone());
     arriba.set(0, 1, 0).applyQuaternion(q);
     // Dedos hacia delante desde el hombro, algo caídos; palma hacia el pelaje.
-    delante.subVectors(destino, HOMBRO).projectOnPlane(arriba).normalize().addScaledVector(arriba, -0.2).normalize();
+    delante.subVectors(destino, origen).projectOnPlane(arriba).normalize().addScaledVector(arriba, -0.2).normalize();
     z.copy(delante).negate();
     x.crossVectors(arriba, z).normalize();
     base.makeBasis(x, new Vector3().crossVectors(z, x), z);
     palma.quaternion.setFromRotationMatrix(base);
     muneca.copy(PALMA).applyQuaternion(palma.quaternion).negate().add(destino);
     // En reposo, fuera de cuadro abajo a la derecha.
-    muneca.lerpVectors(new Vector3(0.5, -0.75, -0.45), muneca, cerca);
+    muneca.lerpVectors(new Vector3(0.5 * signo, -0.75, -0.45), muneca, cerca);
     palma.position.copy(muneca);
 
     // IK de dos tramos; si no llega, avanza el hombro en vez de estirar el brazo.
-    hombro.copy(HOMBRO);
+    hombro.copy(origen);
     const alcance = (BRAZO + ANTEBRAZO) * 0.985;
     dir.subVectors(muneca, hombro);
     if (dir.length() > alcance) hombro.copy(muneca).addScaledVector(dir.normalize(), -alcance);
@@ -112,14 +115,16 @@ export function brazo(camara: PerspectiveCamera) {
     dir.subVectors(muneca, hombro).normalize();
     const a = (BRAZO * BRAZO - ANTEBRAZO * ANTEBRAZO + d * d) / (2 * d);
     // El codo apunta abajo y a la derecha, como el de una persona.
-    polo.set(0.7, -1, 0.1).projectOnPlane(dir).normalize();
+    polo.set(0.7 * signo, -1, 0.1).projectOnPlane(dir).normalize();
     codo.copy(hombro).addScaledVector(dir, a).addScaledVector(polo, Math.sqrt(Math.max(0, BRAZO * BRAZO - a * a)));
     apoyar(superior, hombro, codo);
     apoyar(inferior, codo, muneca);
 
     sombra.position.copy(contacto).y -= 0.008;
     sombra.rotation.x = -Math.PI / 2;
-    sombra.material.opacity = 0.32 * cerca ** 4;
+    sombra.material.opacity = conSombra ? 0.32 * cerca ** 4 : 0;
+    // Dónde quedó la palma, para que lo que lleve la acompañe.
+    return camara.localToWorld(PALMA.clone().applyQuaternion(palma.quaternion).add(muneca));
   }
 
   const ocultar = () => {

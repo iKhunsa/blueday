@@ -38,6 +38,14 @@ Sustituye a la colocación por silueta descrita más abajo.
 - Película compartida (`lib/arbol/cine.ts`, `Cine.tsx`): enlace de YouTube o MP4 por https; se consulta cada 4 s mientras hay casete y la hora la pone el servidor.
 - Pendiente antes de publicar: `npm run build` y medir rendimiento en un móvil.
 
+## Interacciones y sorpresas (cuarta iteración)
+
+- Luz suave: bombillas horneadas en una textura 3D (`motor/luzArbol.ts`), entorno cálido y etalonaje (`motor/ambiente.ts`). Comparativas en `capturas/iluminacion/`. No se incorporaron GTAO, perfiles IES, gobos ni volumétrica: coste alto para poca mejora sobre la oclusión por vértice.
+- En primera persona: brazos con cinemática inversa (`brazo.ts`), salto, sofás, radio (`lib/arbol/radio.ts`, lista en `public/musica/lista.json`), tallado (`talla.ts`), Papá Noel, tercera persona, gorro (`sorpresas.ts`).
+- Fotos de los cuadros y del regalo de Papá Noel: se suben al almacén privado; el repositorio no las contiene.
+- Se eliminó la escena «Noche nevada».
+- Pendiente antes de publicar: `npm run build` y prueba en un móvil.
+
 ## 2. Cambios de arquitectura
 
 - **Voxelizador por volúmenes** (`lib/arbol/voxel/rejilla.ts`, `formas.ts`): cada modelo se describe en unidades reales y se muestrea; desaparecen `afinar()`, los mapas de píxeles extruidos y el medio vóxel de desplazamiento.
