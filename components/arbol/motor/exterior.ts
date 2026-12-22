@@ -415,7 +415,11 @@ function sembrar(n: number, semilla: number, cerca_: number, lejos: number, marg
   const sitios: Sitio[] = [];
   for (let i = 0; sitios.length < n && i < n * 3; i++) {
     const { x, z, r } = alrededor(i, semilla, cerca_, lejos);
-    if (despejado(x, z, margen)) sitios.push({ p: [x, SUELO, z], e: escala(i), giro: i * 2.4, niebla: Math.max(0, (r - 35) / 160) });
+    const e = escala(i);
+    // Lo grande, además, no puede asomar por dentro de las paredes.
+    const ancho = (Array.isArray(e) ? e[0] : e) * 1.7 + 0.4;
+    const aLaCasa = Math.hypot(Math.max(MURO_LADO - x, 0, x - 7), Math.max(MURO_FONDO - z, 0, z - 11));
+    if (aLaCasa > ancho && despejado(x, z, margen)) sitios.push({ p: [x, SUELO, z], e, giro: i * 2.4, niebla: Math.max(0, (r - 35) / 160) });
   }
   return sitios;
 }
