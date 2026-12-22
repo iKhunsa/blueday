@@ -39,7 +39,7 @@ export default function Casetes({ cintas, alGuardar, alCerrar }: Props) {
           </fieldset>
         ))}
         {error && <p role="alert" className="text-sm text-[#ff9a9a]">{error}</p>}
-        <p className="text-xs text-[var(--texto-suave)]">Sirve un video de YouTube (público u oculto) o el enlace directo a un MP4 o WebM. No importa cuánto dure.</p>
+        <p className="text-xs text-[var(--texto-suave)]">Sirve un video de YouTube (público u oculto), de ok.ru o el enlace directo a un MP4 o WebM. No importa cuánto dure.</p>
         <div className="flex justify-end gap-2">
           <button type="button" className="boton-arbol" onClick={() => dialogo.current?.close()}>Cancelar</button>
           <button type="submit" className="boton-arbol" aria-pressed="true">Guardar</button>

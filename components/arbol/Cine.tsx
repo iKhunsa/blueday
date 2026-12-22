@@ -2,8 +2,9 @@
 
 // La película a pantalla completa. El estado compartido dice qué casete está
 // puesto y por dónde va; cada navegador se ajusta a eso.
+import { ponerOk } from "./reproductorOk";
 import { useEffect, useRef, useState } from "react";
-import { idYouTube, posicion, type Cine as Sesion } from "@/lib/arbol/cine";
+import { idOk, idYouTube, posicion, type Cine as Sesion } from "@/lib/arbol/cine";
 
 /** Lo mínimo que se le pide a un reproductor, sea <video> o YouTube. */
 type Reproductor = {
@@ -79,6 +80,7 @@ type Props = {
 export default function Cine({ sesion, desfase, alCambiar, alOcultar }: Props) {
   const cinta = sesion.cintas[sesion.puesta!];
   const youtube = idYouTube(cinta.url);
+  const ok = idOk(cinta.url);
   const dialogo = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const hueco = useRef<HTMLDivElement>(null);
@@ -87,6 +89,8 @@ export default function Cine({ sesion, desfase, alCambiar, alOcultar }: Props) {
   const [marcha, setMarcha] = useState({ tiempo: 0, duracion: 0 });
   const [mudo, setMudo] = useState(false);
   const [fallo, setFallo] = useState(false);
+  /** El de ok.ru se maneja solo, con sus propios controles. */
+  const propio = useRef<ReturnType<typeof ponerOk> | null>(null);
 
   useEffect(() => {
     vivo.current = { sesion, desfase };
@@ -94,6 +98,12 @@ export default function Cine({ sesion, desfase, alCambiar, alOcultar }: Props) {
   useEffect(() => dialogo.current?.showModal(), []);
 
   useEffect(() => {
+    if (ok) {
+      const { sesion: s, desfase: d } = vivo.current;
+      const suyo = ponerOk(hueco.current!, ok, posicion(s, Date.now() + d));
+      propio.current = suyo;
+      return suyo.quitar;
+    }
     if (!youtube) {
       reproductor.current = deVideo(video.current!);
       return () => void (reproductor.current = null);
@@ -119,7 +129,7 @@ export default function Cine({ sesion, desfase, alCambiar, alOcultar }: Props) {
       jugador?.destroy();
       hueco.current?.replaceChildren();
     };
-  }, [youtube, cinta.url]);
+  }, [ok, youtube, cinta.url]);
 
   useEffect(() => {
     let parado = 0;
@@ -155,10 +165,18 @@ export default function Cine({ sesion, desfase, alCambiar, alOcultar }: Props) {
   };
 
   return (
-    <dialog ref={dialogo} onClose={alOcultar} aria-label={`Viendo ${cinta.titulo}`}
+    <dialog ref={dialogo} aria-label={`Viendo ${cinta.titulo}`}
+      onClose={() => {
+        // Se apunta por dónde iba, para seguir ahí la próxima vez.
+        if (propio.current) alCambiar({ play: false, pos: propio.current.tiempo() });
+        alOcultar();
+      }}
       className="m-0 flex h-dvh max-h-none w-screen max-w-none flex-col border-0 bg-black p-0 text-[var(--texto)]">
       <div className="relative min-h-0 flex-1">
-        {youtube
+        {ok
+          // Admite toques: sus controles son los que mandan.
+          ? <div ref={hueco} className="h-full w-full" />
+          : youtube
           ? <div ref={hueco} className="pointer-events-none h-full w-full [&>iframe]:h-full [&>iframe]:w-full" />
           : <video ref={video} src={cinta.url} playsInline preload="auto" onError={() => setFallo(true)} className="h-full w-full object-contain" />}
         {fallo && (
@@ -179,6 +197,7 @@ export default function Cine({ sesion, desfase, alCambiar, alOcultar }: Props) {
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2 p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+        {!ok && <>
         <input type="range" aria-label="Posición" min={0} max={Math.max(1, marcha.duracion)} step={1}
           value={Math.min(marcha.tiempo, marcha.duracion)} onChange={(e) => saltar(Number(e.target.value))} className="w-full" />
         <span className="w-28 text-center text-xs tabular-nums">{reloj(marcha.tiempo)} / {reloj(marcha.duracion)}</span>
@@ -188,6 +207,7 @@ export default function Cine({ sesion, desfase, alCambiar, alOcultar }: Props) {
         </button>
         <button className="boton-arbol" onClick={() => saltar(ahora() + 10)}>+10 s</button>
         <button className="boton-arbol" onClick={() => void document.documentElement.requestFullscreen?.()}>⛶ Pantalla completa</button>
+        </>}
         <button className="boton-arbol" onClick={() => alCambiar({ puesta: null, play: false, pos: 0 })}>⏏ Sacar casete</button>
         <button className="boton-arbol" onClick={() => dialogo.current?.close()}>Volver a la sala</button>
       </div>

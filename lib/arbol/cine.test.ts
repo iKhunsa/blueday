@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CINE_INICIAL, cambiosDeCine, idYouTube, posicion, urlValida } from "./cine.ts";
+import { CINE_INICIAL, cambiosDeCine, idYouTube, posicion, urlValida, idOk } from "./cine.ts";
 import { aplicar, estadoVacio, invertir, validarOperacion } from "./estado.ts";
 
 test("la posición avanza solo mientras se reproduce", () => {
@@ -25,4 +25,10 @@ test("el servidor valida la sesión de cine y no entra en Deshacer", () => {
   assert.equal(cambiosDeCine({ cintas: [{ titulo: "a", url: "http://x" }, { titulo: "b", url: "" }] }), false);
   assert.equal(aplicar(estadoVacio(), valida).cine.puesta, 1);
   assert.deepEqual(invertir(estadoVacio(), [valida]), []);
+});
+
+test("reconoce los enlaces de ok.ru", () => {
+  assert.equal(idOk("https://ok.ru/video/4772245342851"), "4772245342851");
+  assert.equal(idOk("https://m.ok.ru/videoembed/12"), "12");
+  assert.equal(idOk("https://notok.ru/video/12"), null);
 });

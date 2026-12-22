@@ -15,7 +15,10 @@ export type Cine = {
 };
 
 export const CINE_INICIAL: Cine = {
-  cintas: [{ titulo: "Película 1", url: "" }, { titulo: "Película 2", url: "" }],
+  cintas: [
+    { titulo: "Mi pobre angelito", url: "https://ok.ru/video/4772245342851" },
+    { titulo: "Mi pobre angelito 2", url: "https://ok.ru/video/8876986075771" },
+  ],
   puesta: null,
   play: false,
   pos: 0,
@@ -29,7 +32,11 @@ export function idYouTube(url: string): string | null {
   return /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/.exec(url)?.[1] ?? null;
 }
 
-/** Vacía, de YouTube, o un archivo de video por https. */
+export function idOk(url: string): string | null {
+  return /(?:^|[/.])ok\.ru\/(?:video|videoembed)\/(\d+)/.exec(url)?.[1] ?? null;
+}
+
+/** Vacía, de YouTube o de ok.ru, o un archivo de video por https. */
 export const urlValida = (url: string) =>
   url === "" || (url.length <= 500 && url.startsWith("https://") && URL.canParse(url));
 
