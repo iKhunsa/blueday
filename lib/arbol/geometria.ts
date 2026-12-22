@@ -32,7 +32,7 @@ export type Escala = ReturnType<typeof escalaDe>;
 
 /** Los regalos se apoyan en el suelo: no siguen la forma del árbol. */
 const SIN_ESCALA: Escala = { sx: 1, sy: 1, base: BASE };
-const enSuelo = (tipo: string) => (REGALOS as readonly string[]).includes(tipo);
+export const enSuelo = (tipo: string) => (REGALOS as readonly string[]).includes(tipo);
 export const marcoDe = (pieza: Pieza, escala: Escala): Escala =>
   !esFoto(pieza) && enSuelo(pieza.tipo) ? SIN_ESCALA : escala;
 
@@ -48,7 +48,7 @@ export const aArbol = ([x, y]: Punto, e: Escala): Punto => [
 
 const redondear = (n: number) => Math.round(n * 10) / 10;
 const limitar = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
-const medioAncho = (y: number) => (MEDIO_ANCHO * (y - PUNTA_Y)) / (BASE - 20 - PUNTA_Y);
+export const medioAncho = (y: number) => (MEDIO_ANCHO * (y - PUNTA_Y)) / (BASE - 20 - PUNTA_Y);
 
 export const dentroDelLienzo = ([x, y]: Punto): Punto => [
   redondear(limitar(x, 0, ANCHO)),
@@ -111,5 +111,3 @@ export function repartir(puntos: Punto[], paso: number): Punto[] {
   }
   return salida;
 }
-
-export const enCadena = (puntos: Punto[]) => puntos.map(([x, y]) => `${redondear(x)},${redondear(y)}`).join(" ");

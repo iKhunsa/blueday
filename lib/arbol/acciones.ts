@@ -18,14 +18,15 @@ export function colgarPieza(estado: Estado, elegida: string, punto: Punto): Oper
   return [{ t: "poner", coleccion: "items", valor: { id: nuevoId(), tipo, x, y } }];
 }
 
-export const nuevoTrazo = (clase: Trazo["clase"], estilo: string, puntos: Punto[]): Operacion => ({
+export const nuevoTrazo = (clase: Trazo["clase"], estilo: string, puntos: Punto[], a = 0): Operacion => ({
   t: "poner",
   coleccion: "trazos",
-  valor: { id: nuevoId(), clase, estilo, puntos },
+  valor: { id: nuevoId(), clase, estilo, puntos, a },
 });
 
 export const envolverArbol = (clase: Trazo["clase"], estilo: string): Operacion[] =>
-  envolver().map((puntos) => nuevoTrazo(clase, estilo, puntos));
+  // Una mitad por delante y otra por detrás: da la vuelta entera.
+  envolver().flatMap((puntos) => [0, 180].map((a) => nuevoTrazo(clase, estilo, puntos, a)));
 
 export function nuevaFoto(fotoId: string, texto: string, cuantas: number): Operacion {
   // Se reparten en zigzag para que no queden una encima de otra.
@@ -56,8 +57,8 @@ export function sorprender(estado: Estado): Operacion[] {
 
   if (!vacio) return colgarVarias([...ESFERAS, ...CLASICOS], 5);
   return [
-    ...envolverArbol("guirnalda", azar(GUIRNALDAS)).filter((_, i) => i % 2 === 0),
-    ...envolverArbol("luz", azar(LUCES)).filter((_, i) => i % 2 === 1),
+    ...envolverArbol("guirnalda", azar(GUIRNALDAS)).filter((_, i) => i % 4 < 2),
+    ...envolverArbol("luz", azar(LUCES)).filter((_, i) => i % 4 >= 2),
     ...colgarVarias(ESFERAS, 16),
     ...colgarVarias(CLASICOS, 8),
     ...[120, 190, 410, 480].flatMap((x) => colgarPieza(estado, azar(REGALOS), [x, entre(640, 690)])),

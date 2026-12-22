@@ -2,9 +2,8 @@
 
 import { useRef, useState, type PointerEvent as EventoPuntero } from "react";
 import { LIMITES, type Estado, type Pieza, type Punto } from "@/lib/arbol/estado";
-import {
-  aArbol, aPantalla, colgar, dentroDelArbol, dentroDelLienzo, marcoDe, type Escala,
-} from "@/lib/arbol/geometria";
+import { aArbol, aPantalla, colgar, dentroDelArbol, dentroDelLienzo, escalaDe, marcoDe } from "@/lib/arbol/geometria";
+import type { Motor } from "./motor/motor";
 
 export type Acciones = {
   alTocar: (punto: Punto) => void;
@@ -22,18 +21,15 @@ type Gesto =
 const UMBRAL = 6;
 const distancia = ([ax, ay]: Punto, [bx, by]: Punto) => Math.hypot(ax - bx, ay - by);
 
-/** Distingue tocar, arrastrar una pieza y dibujar con el dedo sobre el SVG. */
-export function useGestos(estado: Estado, escala: Escala, dibujando: boolean, acciones: Acciones) {
+/** Distingue tocar, arrastrar una pieza y dibujar con el dedo sobre el lienzo. */
+export function useGestos(estado: Estado, motor: Motor | null, dibujando: boolean, acciones: Acciones) {
+  const escala = escalaDe(estado.config);
   const gesto = useRef<Gesto | null>(null);
   // Vista previa mientras dura el gesto; nada se guarda hasta soltar.
   const [arrastrada, setArrastrada] = useState<Pieza | null>(null);
   const [borrador, setBorrador] = useState<Punto[] | null>(null);
 
-  const puntoDe = (evento: EventoPuntero<SVGSVGElement>): Punto => {
-    const matriz = evento.currentTarget.getScreenCTM()!.inverse();
-    const p = new DOMPoint(evento.clientX, evento.clientY).matrixTransform(matriz);
-    return [p.x, p.y];
-  };
+  const localizar = (evento: EventoPuntero) => motor!.localizar(evento.clientX, evento.clientY);
 
   const limpiar = () => {
     gesto.current = null;
@@ -41,22 +37,20 @@ export function useGestos(estado: Estado, escala: Escala, dibujando: boolean, ac
     setBorrador(null);
   };
 
-  const onPointerDown = (evento: EventoPuntero<SVGSVGElement>) => {
-    if (evento.button !== 0) return;
+  const onPointerDown = (evento: EventoPuntero) => {
+    if (evento.button !== 0 || !motor) return;
     evento.currentTarget.setPointerCapture(evento.pointerId);
-    const inicio = puntoDe(evento);
-    const marcado = (atributo: string) => (evento.target as Element).closest(`[${atributo}]`)?.getAttribute(atributo) ?? null;
-    const id = marcado("data-pieza");
+    const { punto: inicio, pieza: id, trazo } = localizar(evento);
     const pieza = [...estado.items, ...estado.fotos].find((p) => p.id === id);
     if (dibujando) gesto.current = { modo: "dibujar", puntos: [dentroDelArbol(aArbol(inicio, escala))] };
     else if (pieza) gesto.current = { modo: "mover", inicio, pieza, destino: null };
-    else gesto.current = { modo: "tocar", inicio, trazo: marcado("data-trazo") };
+    else gesto.current = { modo: "tocar", inicio, trazo };
   };
 
-  const onPointerMove = (evento: EventoPuntero<SVGSVGElement>) => {
+  const onPointerMove = (evento: EventoPuntero) => {
     const actual = gesto.current;
     if (!actual || actual.modo === "tocar") return;
-    const punto = puntoDe(evento);
+    const { punto } = localizar(evento);
 
     if (actual.modo === "dibujar") {
       const nuevo = dentroDelArbol(aArbol(punto, escala));
@@ -76,7 +70,7 @@ export function useGestos(estado: Estado, escala: Escala, dibujando: boolean, ac
     setArrastrada(actual.destino);
   };
 
-  const onPointerUp = (evento: EventoPuntero<SVGSVGElement>) => {
+  const onPointerUp = (evento: EventoPuntero) => {
     const actual = gesto.current;
     limpiar();
     if (!actual) return;
@@ -85,7 +79,7 @@ export function useGestos(estado: Estado, escala: Escala, dibujando: boolean, ac
     } else if (actual.modo === "mover") {
       if (actual.destino) acciones.alMover(actual.destino);
       else acciones.alTocarPieza(actual.pieza);
-    } else if (distancia(puntoDe(evento), actual.inicio) < UMBRAL * 2) {
+    } else if (distancia(localizar(evento).punto, actual.inicio) < UMBRAL * 2) {
       // Un barrido no es un toque: no se cuelga ni se elige nada al pasar por encima.
       if (actual.trazo) acciones.alTocarTrazo(actual.trazo);
       else acciones.alTocar(actual.inicio);

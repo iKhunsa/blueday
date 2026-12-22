@@ -29,8 +29,9 @@ export const ESCENAS = ["sala", "noche"] as const;
 export const LIMITES = { items: 300, trazos: 60, fotos: 40, puntos: 400, texto: 80, operaciones: 500 } as const;
 
 export type Punto = [number, number];
-export type Item = { id: string; tipo: string; x: number; y: number };
-export type Trazo = { id: string; clase: "guirnalda" | "luz"; estilo: string; puntos: Punto[] };
+export type Item = { id: string; tipo: string; x: number; y: number; giro?: number };
+/** `a` es el lado del árbol, en grados alrededor del tronco (0 = frente). */
+export type Trazo = { id: string; clase: "guirnalda" | "luz"; estilo: string; puntos: Punto[]; a?: number };
 export type Foto = { id: string; fotoId: string; texto: string; x: number; y: number; giro: number };
 
 export type Config = {
@@ -116,7 +117,8 @@ function validarValor(coleccion: Coleccion, v: unknown): Item | Trazo | Foto | n
   const { id } = v;
   if (coleccion === "items") {
     if (!esUno(TIPOS_ITEM, v.tipo) || !esNumero(v.x) || !esNumero(v.y)) return null;
-    return { id, tipo: v.tipo, x: v.x, y: v.y };
+    const giro = esNumero(v.giro) ? { giro: v.giro } : {};
+    return { id, tipo: v.tipo, x: v.x, y: v.y, ...giro };
   }
   if (coleccion === "fotos") {
     if (!esId(v.fotoId) || typeof v.texto !== "string") return null;
@@ -129,7 +131,8 @@ function validarValor(coleccion: Coleccion, v: unknown): Item | Trazo | Foto | n
   if (!Array.isArray(puntos) || puntos.length < 2 || puntos.length > LIMITES.puntos) return null;
   const validos = puntos.every((p) => Array.isArray(p) && p.length === 2 && esNumero(p[0]) && esNumero(p[1]));
   if (!validos) return null;
-  return { id, clase, estilo, puntos: puntos as Punto[] };
+  const lado = esNumero(v.a) ? { a: v.a } : {};
+  return { id, clase, estilo, puntos: puntos as Punto[], ...lado };
 }
 
 const VALORES_CONFIG: { [K in keyof Config]: (v: unknown) => boolean } = {

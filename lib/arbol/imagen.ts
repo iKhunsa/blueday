@@ -1,4 +1,4 @@
-// Imágenes en el navegador: subir una foto y exportar el árbol a PNG.
+// Imágenes en el navegador: subir una foto y descargar la del árbol.
 
 const LADO_MAXIMO = 1600;
 
@@ -30,40 +30,10 @@ export async function subirFoto(archivo: File): Promise<string> {
   return (await respuesta.json()).fotoId;
 }
 
-async function comoDataUrl(url: string): Promise<string> {
-  const blob = await (await fetch(url)).blob();
-  return new Promise((resolver) => {
-    const lector = new FileReader();
-    lector.onload = () => resolver(lector.result as string);
-    lector.readAsDataURL(blob);
-  });
-}
-
-async function svgAPng(svg: SVGSVGElement): Promise<Blob> {
-  const copia = svg.cloneNode(true) as SVGSVGElement;
-  const { width, height } = svg.viewBox.baseVal;
-  copia.setAttribute("width", String(width * 2));
-  copia.setAttribute("height", String(height * 2));
-  copia.querySelectorAll("[data-no-exportar]").forEach((n) => n.remove());
-  // Un SVG cargado como imagen no puede pedir recursos: las fotos van incrustadas.
-  await Promise.all(
-    [...copia.querySelectorAll("image")].map(async (img) => {
-      img.setAttribute("href", await comoDataUrl(img.getAttribute("href")!));
-    }),
-  );
-  const imagen = new Image();
-  imagen.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copia))}`;
-  await imagen.decode();
-  const canvas = lienzo(width * 2, height * 2);
-  canvas.getContext("2d")!.drawImage(imagen, 0, 0);
-  return aBlob(canvas, "image/png");
-}
-
-export async function guardarImagen(svg: SVGSVGElement) {
-  const archivo = new File([await svgAPng(svg)], "nuestro-arbol.png", { type: "image/png" });
+export function descargar(png: Blob) {
   const enlace = document.createElement("a");
-  enlace.href = URL.createObjectURL(archivo);
-  enlace.download = archivo.name;
+  enlace.href = URL.createObjectURL(png);
+  enlace.download = "nuestro-arbol.png";
   enlace.click();
   URL.revokeObjectURL(enlace.href);
 }

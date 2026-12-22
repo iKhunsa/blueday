@@ -3,13 +3,14 @@
 import { useState, type ReactNode } from "react";
 import {
   CLASICOS, ESFERAS, FALDAS, FORMAS, GUIRNALDAS, LIMITES, LUCES, PUNTAS, REGALOS, TAMANOS,
-  type Config, type Punto, type Trazo,
+  type Config, type Trazo,
 } from "@/lib/arbol/estado";
 import { MEZCLA } from "@/lib/arbol/acciones";
-import { Tramo } from "./Adornos";
 import {
-  ESTILOS_FALDA, ESTILOS_GUIRNALDA, ESTILOS_LUZ, NOMBRES_FORMA, NOMBRES_TAMANO, PIEZAS,
-} from "./catalogo";
+  ESTILOS_FALDA, ESTILOS_LUZ, NOMBRES_FORMA, NOMBRES_TAMANO, PIEZAS,
+} from "@/lib/arbol/voxel/modelos";
+import { GUIRNALDA_MODELOS, muestraDe } from "@/lib/arbol/voxel/guirnaldas";
+import Icono, { IconoTramo } from "./Icono";
 
 export const PESTANAS = {
   esferas: "Esferas",
@@ -43,17 +44,6 @@ export function pincelDe(pestana: Pestana, eleccion: Eleccion): { clase: Trazo["
 export const piezaDe = (pestana: Pestana, eleccion: Eleccion) =>
   pestana === "esferas" || pestana === "clasicos" || pestana === "regalos" ? eleccion[pestana] : null;
 
-const MUESTRA: Punto[] = Array.from({ length: 13 }, (_, i) => [6 + i * 9, 10 + 14 * Math.sin((Math.PI * i) / 12)]);
-
-const vistaPieza = (clave: string, caja = "-34 -34 68 68") => (
-  <svg viewBox={caja} className="h-10 w-10" aria-hidden="true">{PIEZAS[clave].dibujo}</svg>
-);
-const vistaTramo = (clase: Trazo["clase"], estilo: string) => (
-  <svg viewBox="0 0 120 36" className="h-10 w-full" aria-hidden="true">
-    <Tramo clase={clase} estilo={estilo} puntos={MUESTRA} encendido={clase === "luz"} />
-  </svg>
-);
-
 type Opcion = { clave: string; nombre: string; vista?: ReactNode; activa: boolean; elegir: () => void };
 type Grupo = { titulo?: string; opciones: Opcion[] };
 
@@ -86,7 +76,7 @@ export default function Caja(props: Props) {
       elegir: () => alConfigurar({ [campo]: valor }),
     }));
 
-  const pieza = (k: string): [string, ReactNode] => [PIEZAS[k].nombre, vistaPieza(k)];
+  const pieza = (k: string): [string, ReactNode] => [PIEZAS[k].nombre, <Icono key={k} voxeles={PIEZAS[k].voxeles} />];
 
   const grupos: Record<Exclude<Pestana, "fotos">, () => Grupo[]> = {
     esferas: () => [{
@@ -96,19 +86,19 @@ export default function Caja(props: Props) {
       ],
     }],
     clasicos: () => [{ opciones: elegibles("clasicos", CLASICOS, pieza) }],
-    regalos: () => [{ opciones: elegibles("regalos", REGALOS, (k) => [PIEZAS[k].nombre, vistaPieza(k, "-40 -70 80 74")]) }],
+    regalos: () => [{ opciones: elegibles("regalos", REGALOS, pieza) }],
     puntas: () => [{
       opciones: [null, ...PUNTAS].map((punta) => ({
         clave: punta ?? "ninguna",
         nombre: punta ? PIEZAS[punta].nombre : "Sin punta",
-        vista: punta && vistaPieza(punta, "-46 -46 92 92"),
+        vista: punta && <Icono voxeles={PIEZAS[punta].voxeles} />,
         activa: config.punta === punta,
         elegir: () => alConfigurar({ punta }),
       })),
     }],
-    luces: () => [{ opciones: elegibles("luces", LUCES, (k) => [ESTILOS_LUZ[k].nombre, vistaTramo("luz", k)]) }],
+    luces: () => [{ opciones: elegibles("luces", LUCES, (k) => [ESTILOS_LUZ[k].nombre, <IconoTramo key={k} colores={ESTILOS_LUZ[k].colores} />]) }],
     guirnaldas: () => [{
-      opciones: elegibles("guirnaldas", GUIRNALDAS, (k) => [ESTILOS_GUIRNALDA[k].nombre, vistaTramo("guirnalda", k)]),
+      opciones: elegibles("guirnaldas", GUIRNALDAS, (k) => [GUIRNALDA_MODELOS[k].nombre, <Icono key={k} voxeles={muestraDe(k)} />]),
     }],
     arbol: () => [
       { titulo: "Forma", opciones: ajustes("forma", FORMAS, (v) => NOMBRES_FORMA[v]) },

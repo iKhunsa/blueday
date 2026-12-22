@@ -6,10 +6,10 @@ import {
   colgarPieza, empezarDeNuevo, envolverArbol, nuevaFoto, nuevoTrazo, sorprender,
 } from "@/lib/arbol/acciones";
 import { esFoto, type Estado, type Operacion } from "@/lib/arbol/estado";
-import { guardarImagen, subirFoto } from "@/lib/arbol/imagen";
+import { descargar, subirFoto } from "@/lib/arbol/imagen";
 import { brillo, campanita, golpecito, melodia } from "@/lib/arbol/sonido";
 import Caja, { ELECCION_INICIAL, piezaDe, pincelDe, type Pestana } from "./Caja";
-import Escenario, { type Seleccion } from "./Escenario";
+import Escenario, { type ControlEscenario, type Seleccion } from "./Escenario";
 import VistaFoto from "./VistaFoto";
 
 type Props = {
@@ -26,7 +26,7 @@ export default function Editor({ estado, cambiar, deshacer, puedeDeshacer }: Pro
   const [fotoAbierta, setFotoAbierta] = useState<string | null>(null);
   const [sonido, setSonido] = useState(true);
   const [musica, setMusica] = useState(false);
-  const svg = useRef<SVGSVGElement>(null);
+  const escenario = useRef<ControlEscenario>(null);
 
   const pincel = pincelDe(pestana, eleccion);
   const foto = estado.fotos.find((f) => f.id === fotoAbierta);
@@ -43,6 +43,19 @@ export default function Editor({ estado, cambiar, deshacer, puedeDeshacer }: Pro
     if (!seleccion) return;
     hacer([{ t: "quitar", ...seleccion }], golpecito);
     setSeleccion(null);
+  };
+
+  const girar = () => {
+    const item = estado.items.find((i) => i.id === seleccion?.id);
+    if (item) hacer([{ t: "poner", coleccion: "items", valor: { ...item, giro: ((item.giro ?? 0) + 45) % 360 } }], golpecito);
+  };
+  const guardarFoto = async () => {
+    try {
+      descargar(await escenario.current!.capturar());
+    } catch (error) {
+      console.error(error);
+      alert("No se pudo guardar la foto.");
+    }
   };
 
   useEffect(() => (musica ? melodia() : undefined), [musica]);
@@ -63,7 +76,7 @@ export default function Editor({ estado, cambiar, deshacer, puedeDeshacer }: Pro
       <div className="flex min-h-0 flex-col items-center gap-3">
         <div className="min-h-0 w-full flex-1">
           <Escenario
-            ref={svg}
+            ref={escenario}
             estado={estado}
             alAbrirFoto={(f) => setFotoAbierta(f.id)}
             edicion={{
@@ -83,6 +96,7 @@ export default function Editor({ estado, cambiar, deshacer, puedeDeshacer }: Pro
         </div>
 
         <div role="toolbar" aria-label="Herramientas" className="no-imprimir flex flex-wrap justify-center gap-2">
+          {seleccion?.coleccion === "items" && <button onClick={girar} className="boton-arbol">Girar</button>}
           {seleccion && <button onClick={quitarSeleccion} className="boton-arbol">Quitar</button>}
           <button onClick={deshacer} disabled={!puedeDeshacer} className="boton-arbol">Deshacer</button>
           <button onClick={() => hacer(sorprender(estado), brillo)} className="boton-arbol">Sorpréndeme</button>
@@ -94,7 +108,7 @@ export default function Editor({ estado, cambiar, deshacer, puedeDeshacer }: Pro
             Encender
           </button>
           <button onClick={() => hacer(empezarDeNuevo(estado), golpecito)} className="boton-arbol">Empezar de nuevo</button>
-          <button onClick={() => svg.current && guardarImagen(svg.current).catch(() => alert("No se pudo guardar la foto."))} className="boton-arbol">Guardar foto</button>
+          <button onClick={guardarFoto} className="boton-arbol">Guardar foto</button>
           <button onClick={() => window.print()} className="boton-arbol">Imprimir</button>
           <button onClick={() => setSonido(!sonido)} aria-pressed={sonido} className="boton-arbol">Sonidos</button>
           <button onClick={() => setMusica(!musica)} aria-pressed={musica} className="boton-arbol">♫ Música</button>
