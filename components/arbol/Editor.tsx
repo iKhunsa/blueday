@@ -3,7 +3,7 @@
 // El editor: barra superior, categorías, visor, inventario y barra de ambiente.
 // En pantallas estrechas el inventario sube desde abajo.
 import Link from "next/link";
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, useSyncExternalStore } from "react";
 import {
   ArrowLeft, Camera, Candy, CircleDot, Clapperboard, Copy, Eye, Footprints, Gauge, Gift, Image as IconoFoto, Lamp,
   Lightbulb, Maximize, Minimize, Minus, MoreHorizontal, Music, PanelRightClose, PanelRightOpen, Plus, Printer,
@@ -14,7 +14,8 @@ import {
 } from "@/lib/arbol/acciones";
 import { ESFERAS, esFoto, type Estado, type Item, type Operacion } from "@/lib/arbol/estado";
 import { descargar, subirFoto } from "@/lib/arbol/imagen";
-import { brillo, campanita, golpecito, melodia } from "@/lib/arbol/sonido";
+import { brillo, campanita, golpecito } from "@/lib/arbol/sonido";
+import { alternarRadio, cargarPistas, elegirPista, escucharRadio, leerRadio, pausarRadio } from "@/lib/arbol/radio";
 import { NOMBRES_PIEZA } from "@/lib/arbol/voxel/modelos";
 import Escenario, { type ControlEscenario, type Seleccion } from "./Escenario";
 import Inventario, { ELECCION_INICIAL, Miniatura, PESTANAS, piezaDe, pincelDe, type Pestana } from "./Inventario";
@@ -59,7 +60,8 @@ export default function Editor(props: Props) {
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
   const [fotoAbierta, setFotoAbierta] = useState<string | null>(null);
   const [sonido, setSonido] = useState(true);
-  const [musica, setMusica] = useState(false);
+  const radio = useSyncExternalStore(escucharRadio, leerRadio, leerRadio);
+  const [canciones, setCanciones] = useState(false);
   const [calidad, setCalidad] = useState<Calidad>(calidadGuardada);
   const [lento] = useState(sinTarjeta);
   const [disfrutar, setDisfrutar] = useState(false);
@@ -103,7 +105,7 @@ export default function Editor(props: Props) {
     }
   };
 
-  useEffect(() => (musica ? melodia() : undefined), [musica]);
+  useEffect(() => void cargarPistas(), []);
 
   useEffect(() => {
     const alCambiar = () => setCompleta(Boolean(document.fullscreenElement));
@@ -114,13 +116,14 @@ export default function Editor(props: Props) {
   // Disfrutar: sin herramientas, con música y el árbol girando muy despacio.
   useEffect(() => {
     if (!disfrutar) return;
-    setMusica(true);
+    const callada = !leerRadio().sonando;
+    if (callada) alternarRadio();
     setSeleccion(null);
     const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const giro = quieto ? 0 : window.setInterval(() => escenario.current?.girar(0.004), 50);
     return () => {
       window.clearInterval(giro);
-      setMusica(false);
+      if (callada) pausarRadio();
     };
   }, [disfrutar]);
 
@@ -300,12 +303,28 @@ export default function Editor(props: Props) {
         <Accion tip="arriba" nombre="Sonidos al decorar" aria-pressed={sonido} onClick={() => setSonido(!sonido)}>
           {sonido ? <Volume2 size={18} /> : <VolumeX size={18} />}
         </Accion>
-        <Accion tip="arriba" nombre="Música" aria-pressed={musica} onClick={() => setMusica(!musica)}><Music size={18} /></Accion>
+        <div className="relative">
+          <Accion tip="arriba" nombre="Música" aria-expanded={canciones} aria-pressed={radio.sonando} onClick={() => setCanciones(!canciones)}><Music size={18} /></Accion>
+          {canciones && (
+            <div role="menu" className="menu menu-arriba">
+              {radio.pistas.map((pista, i) => (
+                <button key={pista.archivo} role="menuitemradio" aria-checked={radio.sonando && radio.indice === i}
+                  onClick={() => { elegirPista(i); setCanciones(false); }}>
+                  <Music size={16} />{pista.titulo}
+                </button>
+              ))}
+              {radio.sonando && (
+                <button role="menuitem" onClick={() => { pausarRadio(); setCanciones(false); }}><VolumeX size={16} />Apagar la música</button>
+              )}
+            </div>
+          )}
+        </div>
         <span className="divisor" />
         <label className="selector" data-tip="Calidad gráfica" data-lado="arriba">
           <Gauge size={16} />
           <span className="sr-only">Calidad gráfica</span>
           <select value={calidad} onChange={(e) => elegirCalidad(e.target.value as Calidad)}>
+            <option value="cpu">Solo CPU</option>
             <option value="baja">Baja</option>
             <option value="media">Media</option>
             <option value="alta">Alta</option>

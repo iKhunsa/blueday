@@ -2,7 +2,7 @@
 // navegador (para pintar al instante) y el servidor (para guardar).
 
 import { ANIMACIONES, RITMOS, type Animacion } from "./animacion.ts";
-import { CINE_INICIAL, cambiosDeCine, type Cine } from "./cine.ts";
+import { CINE_INICIAL, anotarPresencia, cambiosDeCine, type Cine } from "./cine.ts";
 
 export const ESFERAS = [
   "roja", "dorada", "azul", "verde", "plateada", "morada", "rosa", "naranja", "turquesa", "cobre",
@@ -83,7 +83,9 @@ export type Operacion =
   | { t: "poner"; coleccion: Coleccion; valor: Item | Trazo | Foto }
   | { t: "quitar"; coleccion: Coleccion; id: string }
   | { t: "config"; cambios: Partial<Config> }
-  | { t: "cine"; cambios: Partial<Cine> };
+  | { t: "cine"; cambios: Partial<Cine> }
+  /** Abro o cierro la película; `a` lo sella el servidor. */
+  | { t: "listo"; id: string; esta: boolean; a: number };
 
 export const CONFIG_INICIAL: Config = {
   forma: "clasico",
@@ -109,6 +111,8 @@ export function aplicar(estado: Estado, op: Operacion): Estado {
   // Lo guardado antes no tiene sesión de cine.
   if (op.t === "cine") return { ...estado, cine: { ...CINE_INICIAL, ...estado.cine, ...op.cambios } };
 
+  if (op.t === "listo") return { ...estado, cine: anotarPresencia({ ...CINE_INICIAL, ...estado.cine }, op.id, op.esta, op.a) };
+
   const lista: { id: string }[] = estado[op.coleccion];
   if (op.t === "quitar") {
     return { ...estado, [op.coleccion]: lista.filter((e) => e.id !== op.id) };
@@ -129,7 +133,7 @@ export function invertir(estado: Estado, ops: Operacion[]): Operacion[] {
   let actual = estado;
   for (const op of ops) {
     // La película no se "deshace": es de quien la está viendo ahora.
-    if (op.t === "cine") continue;
+    if (op.t === "cine" || op.t === "listo") continue;
     if (op.t === "config") {
       const claves = Object.keys(op.cambios) as (keyof Config)[];
       const previos = Object.fromEntries(claves.map((k) => [k, actual.config[k]]));
@@ -208,6 +212,7 @@ const VALORES_CONFIG: { [K in keyof Config]: (v: unknown) => boolean } = {
 export function validarOperacion(op: unknown): Operacion | null {
   if (!esObjeto(op)) return null;
   if (op.t === "cine") return cambiosDeCine(op.cambios) ? { t: "cine", cambios: op.cambios } : null;
+  if (op.t === "listo") return esId(op.id) && typeof op.esta === "boolean" ? { t: "listo", id: op.id, esta: op.esta, a: 0 } : null;
   if (op.t === "config") {
     if (!esObjeto(op.cambios)) return null;
     const entradas = Object.entries(op.cambios);

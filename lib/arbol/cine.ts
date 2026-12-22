@@ -10,8 +10,25 @@ export type Cine = {
   play: boolean;
   /** Segundo de la película en el instante `desde`. */
   pos: number;
-  /** Hora del servidor (ms) en que se fijó `pos`. */
+  /** Hora del servidor (ms) a partir de la que corre `pos`; puede ser futura. */
   desde: number;
+  /** Quién tiene la película abierta, y cuándo avisó por última vez. */
+  listos?: Record<string, number>;
+};
+
+/** Lo que se tarda en arrancar, para que ambos aparatos se enteren y salgan a la vez. */
+export const MARGEN_ARRANQUE = 4000;
+/** Sin avisar en este tiempo, se da por ido. */
+const CADUCA = 150_000;
+
+const recientes = (listos: Cine["listos"], ahora: number) =>
+  Object.entries(listos ?? {}).filter(([, a]) => ahora - a < CADUCA);
+
+export const presentes = (c: Cine, ahora: number) => recientes(c.listos, ahora).length;
+
+export const anotarPresencia = (c: Cine, id: string, esta: boolean, ahora: number): Cine => {
+  const otros = recientes(c.listos, ahora).filter(([otro]) => otro !== id).slice(-5);
+  return { ...c, listos: Object.fromEntries(esta ? [...otros, [id, ahora]] : otros) };
 };
 
 export const CINE_INICIAL: Cine = {
@@ -45,12 +62,14 @@ const esCinta = (v: unknown): v is Cinta => {
   return typeof c?.titulo === "string" && c.titulo.length <= 60 && typeof c.url === "string" && urlValida(c.url);
 };
 
-const VALIDOS: { [K in keyof Cine]: (v: unknown) => boolean } = {
+const VALIDOS: { [K in keyof Required<Cine>]: (v: unknown) => boolean } = {
   cintas: (v) => Array.isArray(v) && v.length === 2 && v.every(esCinta),
   puesta: (v) => v === null || v === 0 || v === 1,
   play: (v) => typeof v === "boolean",
   pos: (v) => typeof v === "number" && v >= 0 && v <= 100_000,
   desde: (v) => typeof v === "number" && v >= 0 && Number.isFinite(v),
+  // Solo cambia con su propia operación.
+  listos: () => false,
 };
 
 export const cambiosDeCine = (v: unknown): v is Partial<Cine> =>

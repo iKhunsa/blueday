@@ -47,8 +47,10 @@ export type Vista = {
 
 export type Toque = { punto: Punto; pieza: string | null; trazo: string | null; lado: number; apoyo: Apoyo | null };
 
-export type Calidad = "baja" | "media" | "alta";
+/** `cpu`: para equipos sin tarjeta gráfica; sin luces puntuales y a menos resolución. */
+export type Calidad = "cpu" | "baja" | "media" | "alta";
 const PERFILES: Record<Calidad, { dpr: number; sombra: number; bloom: boolean; reflejos: boolean; fps: number }> = {
+  cpu: { dpr: 0.6, sombra: 0, bloom: false, reflejos: false, fps: 20 },
   baja: { dpr: 1, sombra: 0, bloom: false, reflejos: false, fps: 24 },
   media: { dpr: 1.25, sombra: 1024, bloom: true, reflejos: true, fps: 60 },
   alta: { dpr: 1.75, sombra: 2048, bloom: true, reflejos: true, fps: 60 },
@@ -61,8 +63,8 @@ export const sinTarjeta = () =>
 
 export const calidadGuardada = (): Calidad => {
   const v = localStorage.getItem("arbol-calidad");
-  if (v === "baja" || v === "media" || v === "alta") return v;
-  return sinTarjeta() ? "baja" : "media";
+  if (v === "cpu" || v === "baja" || v === "media" || v === "alta") return v;
+  return sinTarjeta() ? "cpu" : "media";
 };
 
 const FORMATO = 600 / 720;
@@ -155,7 +157,7 @@ function resaltar(objeto: Object3D, activo: boolean) {
 export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, calidad: Calidad = calidadGuardada()) {
   const perfil = PERFILES[calidad];
   const depurar = depurando();
-  const render = new WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: "high-performance" });
+  const render = new WebGLRenderer({ canvas: lienzo, antialias: calidad !== "cpu", powerPreference: "high-performance" });
   render.setPixelRatio(Math.min(window.devicePixelRatio, perfil.dpr));
   render.outputColorSpace = SRGBColorSpace;
   render.toneMapping = ACESFilmicToneMapping;
@@ -304,7 +306,16 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   /** Posición a la que se desliza lo que se está arrastrando. */
   let destino: { grupo: Object3D; pos: Vector3 } | null = null;
 
-  const pintar = () => (composicion ? composicion.render() : render.render(escena, camara));
+  // Cada luz puntual se calcula en cada píxel: sin tarjeta gráfica es lo que más pesa.
+  const apagarFocos = () =>
+    escena.traverse((o) => {
+      if ("isPointLight" in o || "isSpotLight" in o) o.visible = false;
+    });
+  const pintar = () => {
+    if (calidad === "cpu") apagarFocos();
+    if (composicion) composicion.render();
+    else render.render(escena, camara);
+  };
 
   const colocarCamara = () => {
     if (caminante) return;
@@ -593,6 +604,8 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     // El editor mira desde donde no llegan las lámparas: allí se rellena más.
     cielo.intensity = caminante ? (noche ? 0.26 : 0.34) : noche ? 0.42 : 0.6;
     sol.intensity = caminante ? (noche ? 0.35 : 0.55) : noche ? 0.75 : 1.35;
+    // Sin focos, la sala se aclara con la luz que no cuesta.
+    if (calidad === "cpu") cielo.intensity *= 7;
     // Interruptor de la sala: a oscuras quedan la luna, la chimenea y las luces del árbol.
     const apagada = config.luz === false;
     if (apagada) {

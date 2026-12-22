@@ -39,7 +39,7 @@ export default function PaginaArbol() {
   const meterCinta = (n: 0 | 1) => {
     if (!cine.cintas[n].url) return setCasetes(true);
     setOculta(null);
-    arbol.emitir({ puesta: n, play: true, pos: 0 });
+    arbol.emitir({ puesta: n, play: false, pos: 0 });
   };
 
   return (
@@ -80,6 +80,7 @@ export default function PaginaArbol() {
             sesion={cine}
             desfase={arbol.desfase.current}
             alCambiar={arbol.emitir}
+            alPresencia={arbol.presencia}
             alOcultar={() => setOculta(cine.puesta)}
           />
         )}

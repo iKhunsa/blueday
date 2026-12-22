@@ -393,6 +393,9 @@ body {
 .camara { position: absolute; right: 8px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 2px; padding: 2px; border-radius: 8px; background: rgb(28 32 30 / 0.86); }
 .camara .icono { width: 32px; height: 32px; }
 .aviso-lento { position: absolute; left: 12px; right: 12px; bottom: 12px; margin: 0 auto; max-width: 480px; padding: 8px 12px; border-radius: 10px; background: #000c; color: #ffe3bd; font-size: 13px; text-align: center; }
+.sala-espera { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); padding: 12px 16px; border-radius: 14px; background: #000d; text-align: center; }
+.sala-espera p { width: 100%; margin: 0; }
+.sala-espera button:disabled { opacity: 0.45; }
 .en-cartel { position: absolute; left: 50%; top: 12px; translate: -50% 0; max-width: calc(100% - 24px); overflow: hidden; }
 .volver-a-decorar { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); translate: -50% 0; }
 .contextual { position: absolute; left: 12px; right: 56px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; max-width: 320px; padding: 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--panel); animation: aparecer 160ms cubic-bezier(0.23, 1, 0.32, 1); }
@@ -406,6 +409,8 @@ body {
 .menu button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px; border-radius: 6px; text-align: left; }
 .menu button:hover, .menu button:focus-visible { background: var(--hover); }
 .menu .peligro { color: var(--peligro); }
+.menu-arriba { top: auto; bottom: calc(100% + 6px); right: auto; left: 0; width: max-content; max-width: min(320px, 80vw); }
+.menu [aria-checked="true"] { color: #ffd9a0; font-weight: 600; }
 
 .selector { gap: 4px; height: 36px; padding: 0 8px; }
 .selector select { background: transparent; color: var(--texto); font-size: 12px; outline: none; }

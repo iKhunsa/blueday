@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CINE_INICIAL, cambiosDeCine, idYouTube, posicion, urlValida, idOk } from "./cine.ts";
+import { CINE_INICIAL, cambiosDeCine, idYouTube, posicion, urlValida, idOk, presentes, anotarPresencia } from "./cine.ts";
 import { aplicar, estadoVacio, invertir, validarOperacion } from "./estado.ts";
 
 test("la posición avanza solo mientras se reproduce", () => {
@@ -31,4 +31,13 @@ test("reconoce los enlaces de ok.ru", () => {
   assert.equal(idOk("https://ok.ru/video/4772245342851"), "4772245342851");
   assert.equal(idOk("https://m.ok.ru/videoembed/12"), "12");
   assert.equal(idOk("https://notok.ru/video/12"), null);
+});
+
+test("cuenta quién está y olvida a quien dejó de avisar", () => {
+  const uno = anotarPresencia(CINE_INICIAL, "a", true, 1_000);
+  const dos = anotarPresencia(anotarPresencia(uno, "b", true, 2_000), "a", true, 3_000);
+  assert.equal(presentes(dos, 3_000), 2);
+  assert.equal(presentes(anotarPresencia(dos, "a", false, 3_000), 3_000), 1);
+  assert.equal(presentes(dos, 500_000), 0);
+  assert.equal(validarOperacion({ t: "cine", cambios: { listos: {} } }), null);
 });

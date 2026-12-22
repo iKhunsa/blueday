@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MARGEN_ARRANQUE } from "@/lib/arbol/cine";
 import { LIMITES, aplicarTodas, estadoVacio, invertir, type Estado, type Operacion } from "@/lib/arbol/estado";
 
 const RUTA = "/api/arbol/estado";
 const ESPERA_GUARDADO = 3000;
 // Con la película puesta hay que enterarse de una pausa enseguida.
-const REFRESCO_CINE = 4000;
+const REFRESCO_CINE = 2500;
 const REFRESCO = 10_000;
 const MAX_DESHACER = 50;
 
@@ -28,6 +29,7 @@ export function useArbol() {
   const reloj = useRef(0);
   /** Reloj del servidor menos el de este equipo. */
   const desfase = useRef(0);
+  const mejorViaje = useRef(Infinity);
 
   const mostrar = useCallback((nuevo: Estado) => {
     actual.current = nuevo;
@@ -48,6 +50,7 @@ export function useArbol() {
     // El servidor rechaza lotes mayores: lo acumulado sin conexión va por partes.
     const lote = pendientes.current.splice(0, LIMITES.operaciones);
     try {
+      const salida = Date.now();
       const respuesta = lote.length
         ? await fetch(RUTA, {
             method: "POST",
@@ -62,11 +65,17 @@ export function useArbol() {
       }
       if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`);
       const hora = Number(respuesta.headers.get("x-ahora"));
-      if (hora) desfase.current = hora - Date.now();
+      // Solo se fía de las respuestas rápidas: las lentas descuadran el reloj.
+      const viaje = Date.now() - salida;
+      if (hora && viaje < mejorViaje.current + 200) {
+        mejorViaje.current = Math.min(viaje, mejorViaje.current);
+        desfase.current = hora - (salida + viaje / 2);
+      }
       // Lo que se cambió mientras viajaba la petición se vuelve a aplicar encima.
       mostrar(aplicarTodas(await respuesta.json(), pendientes.current));
       setConexion(pendientes.current.length ? "pendiente" : "guardado");
-      if (pendientes.current.length) programar();
+      // Las órdenes de la película no esperan.
+      if (pendientes.current.length) programar(pendientes.current.some((op) => op.t === "cine" || op.t === "listo") ? 0 : undefined);
     } catch (error) {
       console.error("No se pudo sincronizar el árbol:", error);
       pendientes.current = [...lote, ...pendientes.current];
@@ -107,8 +116,16 @@ export function useArbol() {
   const emitir = useCallback(
     (cambios: Partial<Estado["cine"]>) => {
       // Sello provisional hasta que el servidor ponga el suyo.
-      const sello = cambios.pos === undefined ? {} : { desde: Date.now() + desfase.current };
+      const sello = cambios.pos === undefined ? {} : { desde: Date.now() + desfase.current + (cambios.play ? MARGEN_ARRANQUE : 0) };
       enviar([{ t: "cine", cambios: { ...cambios, ...sello } }]);
+      programar(0);
+    },
+    [enviar, programar],
+  );
+
+  const presencia = useCallback(
+    (id: string, esta: boolean) => {
+      enviar([{ t: "listo", id, esta, a: Date.now() + desfase.current }]);
       programar(0);
     },
     [enviar, programar],
@@ -153,5 +170,5 @@ export function useArbol() {
     };
   }, [sincronizar]);
 
-  return { estado, conexion, emitir, desfase, cambiar, deshacer, rehacer, puedeDeshacer: pasos.length > 0, puedeRehacer: futuros.length > 0, sincronizar };
+  return { estado, conexion, emitir, presencia, desfase, cambiar, deshacer, rehacer, puedeDeshacer: pasos.length > 0, puedeRehacer: futuros.length > 0, sincronizar };
 }

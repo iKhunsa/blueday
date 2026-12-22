@@ -147,20 +147,6 @@ export function brillo() {
   [0, 4, 7, 12].forEach((s, i) => nota(988 * 2 ** (s / 12), i * 0.08, 0.3, 0.06));
 }
 
-/** La música del editor, en bucle; devuelve cómo detenerla. */
-export function melodia(): () => void {
-  const a = new Audio("/musica/noche-de-paz.mp3");
-  a.loop = true;
-  a.volume = 0.45;
-  a.muted = callado;
-  grabaciones.add(a);
-  void a.play().catch(() => {});
-  return () => {
-    a.pause();
-    grabaciones.delete(a);
-  };
-}
-
 // ---- sorpresas ----
 
 /** "¡Jo, jo, jo!", grabado. */
