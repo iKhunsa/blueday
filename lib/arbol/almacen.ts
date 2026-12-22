@@ -25,7 +25,9 @@ export async function leer(ruta: string): Promise<{ datos: Buffer; etag?: string
   const resultado = await get(ruta, { access: "private", useCache: false });
   if (resultado?.statusCode !== 200) return null;
   const datos = Buffer.from(await new Response(resultado.stream).arrayBuffer());
-  return { datos, etag: resultado.blob.etag };
+  // La descarga puede llegar comprimida y entonces su ETag viene marcado como
+  // débil (W/"…"); así ningún `ifMatch` coincide y no se guardaría nada.
+  return { datos, etag: resultado.blob.etag.replace(/^W\//, "") };
 }
 
 /** Sin `etag` solo crea; con `etag` solo reemplaza esa versión. Si no se cumple, lanza. */

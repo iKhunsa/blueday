@@ -88,7 +88,8 @@ export const empezarDeNuevo = (estado: Estado): Operacion[] => [
   ...(["items", "trazos", "fotos"] as const).flatMap((coleccion) =>
     estado[coleccion].map(({ id }): Operacion => ({ t: "quitar", coleccion, id })),
   ),
-  { t: "config", cambios: CONFIG_INICIAL },
+  // La foto del regalo no es decoración: se queda.
+  { t: "config", cambios: { ...CONFIG_INICIAL, regalo: estado.config.regalo } },
 ];
 
 /** Ramas repartidas, exteriores y con aire debajo. */
