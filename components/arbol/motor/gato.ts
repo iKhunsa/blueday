@@ -1,4 +1,4 @@
-// Un gato atigrado que duerme en el sofá: respira, menea la cola, mueve las
+// Un gato siamés que duerme en el sofá: respira, menea la cola, mueve las
 // orejas y, si se le acaricia, levanta la cabeza, abre un poco los ojos y
 // ronronea. Vóxeles de 7 mm. Mira a +Z y se apoya en y = 0.
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
@@ -9,13 +9,17 @@ import { geometria, malla } from "./malla";
 const LADO = 0.0125;
 const voxel = (partes: Parte[], lado = LADO) => malla(geometria(voxelizar(lado, partes)));
 
-const CLARO = "#f5e6cf";
-/** Pelaje atigrado: rayas que ondulan y un moteado fino. */
+const CLARO = "#f4ead8";
+/** Las "puntas" del siamés: máscara, orejas, patas y cola. */
+const OSCURO = "#4a342b";
+const grano = (x: number, y: number, z: number) => ruido(Math.round(x * 80), Math.round(y * 80), Math.round(z * 80));
+/** Pelaje crema, algo más tostado en el lomo. */
 const pelaje = (x: number, y: number, z: number) => {
-  const grano = ruido(Math.round(x * 80), Math.round(y * 80), Math.round(z * 80));
-  if (Math.sin(x * 42 + Math.sin(z * 17) * 1.8 + y * 9) > 0.62) return grano > 0.5 ? "#9c5a24" : "#a96530";
-  return grano > 0.75 ? "#eaa55c" : grano > 0.3 ? "#dc9048" : "#d2853f";
+  const n = grano(x, y, z);
+  if (y > 0.24 && n > 0.25) return n > 0.65 ? "#cdb491" : "#d8c3a2";
+  return n > 0.75 ? "#f0e3cb" : n > 0.3 ? "#e8d8bb" : "#dfcdae";
 };
+const sepia = (x: number, y: number, z: number) => (grano(x, y, z) > 0.6 ? "#5b4136" : OSCURO);
 
 const parte = (f: Parte["f"], c: Parte["c"] = pelaje): Parte => ({ f, c, m: "tela" });
 
@@ -25,24 +29,25 @@ function cuerpo() {
     // Muslo trasero doblado y pecho.
     parte(elipsoide([-0.18, 0.12, 0.13], [0.14, 0.12, 0.09])),
     parte(elipsoide([0.17, 0.11, 0.05], [0.12, 0.1, 0.13]), (x, y, z) => (y < 0.1 && z > 0.05 ? CLARO : pelaje(x, y, z))),
-    parte(capsula([-0.2, 0.035, 0.2], [-0.05, 0.035, 0.22], 0.038), (x, y, z) => (x > -0.08 ? CLARO : pelaje(x, y, z))),
+    parte(capsula([-0.2, 0.035, 0.2], [-0.05, 0.035, 0.22], 0.038), (x, y, z) => (x > -0.14 ? sepia(x, y, z) : pelaje(x, y, z))),
     // Patas delanteras recogidas bajo la barbilla.
-    ...[0.11, 0.19].map((z) => parte(capsula([0.12, 0.035, z], [0.34, 0.035, z + 0.01], 0.037), (x, y, zz) => (x > 0.27 ? CLARO : pelaje(x, y, zz)))),
-    ...[0.11, 0.19].flatMap((z) => [-0.02, 0, 0.02].map((d): Parte => ({ f: esfera([0.375, 0.04, z + 0.01 + d], 0.008), c: "#e3b8a8" }))),
+    ...[0.11, 0.19].map((z) => parte(capsula([0.12, 0.035, z], [0.34, 0.035, z + 0.01], 0.037), (x, y, zz) => (x > 0.22 ? sepia(x, y, zz) : pelaje(x, y, zz)))),
+    ...[0.11, 0.19].flatMap((z) => [-0.02, 0, 0.02].map((d): Parte => ({ f: esfera([0.375, 0.04, z + 0.01 + d], 0.008), c: "#2b1c17" }))),
   ]);
 }
 
 /** Cabeza con el origen en la nuca, para girarla sobre el cuello. */
 function cabeza() {
+  // Máscara oscura alrededor de ojos y hocico, difuminada en el borde.
   const hocico = (x: number, y: number, z: number) =>
-    Math.hypot(x, (y + 0.035) * 1.3) < 0.065 && z > 0.07 ? CLARO : Math.abs(x) < 0.012 && y > 0.04 ? "#9c5a24" : pelaje(x, y, z);
+    z > 0.05 && Math.hypot(x * 0.9, y + 0.012) < 0.072 + grano(x, y, z) * 0.022 ? sepia(x, y, z) : pelaje(x, y, z);
   const grupo = new Group().add(voxel([
     parte(elipsoide([0, 0.01, 0.02], [0.125, 0.105, 0.105]), hocico),
-    ...[-1, 1].map((s) => parte(elipsoide([s * 0.028, -0.038, 0.115], [0.038, 0.028, 0.026]), CLARO)),
-    { f: elipsoide([0, -0.012, 0.133], [0.019, 0.012, 0.012]), c: "#c9696e", m: "satinado" },
-    { f: capsula([0, -0.028, 0.137], [0, -0.045, 0.135], 0.004), c: "#6e3a34" },
-    { f: capsula([0, -0.048, 0.134], [0.022, -0.058, 0.126], 0.004), c: "#6e3a34" },
-    { f: capsula([0, -0.048, 0.134], [-0.022, -0.058, 0.126], 0.004), c: "#6e3a34" },
+    ...[-1, 1].map((s) => parte(elipsoide([s * 0.028, -0.038, 0.115], [0.038, 0.028, 0.026]), sepia)),
+    { f: elipsoide([0, -0.012, 0.133], [0.019, 0.012, 0.012]), c: "#1f1411", m: "satinado" },
+    { f: capsula([0, -0.028, 0.137], [0, -0.045, 0.135], 0.004), c: "#241511" },
+    { f: capsula([0, -0.048, 0.134], [0.022, -0.058, 0.126], 0.004), c: "#241511" },
+    { f: capsula([0, -0.048, 0.134], [-0.022, -0.058, 0.126], 0.004), c: "#241511" },
   ], 0.008));
   // Bigotes finos.
   const pelo = new MeshBasicMaterial({ color: "#f4efe6" });
@@ -61,17 +66,17 @@ function ojos(abiertos: boolean) {
   return voxel([-1, 1].flatMap((s): Parte[] =>
     abiertos
       ? [
-          { f: elipsoide([s * 0.052, 0.022, 0.117], [0.025, 0.018, 0.012]), c: "#b9d13c", m: "vidrio" },
+          { f: elipsoide([s * 0.052, 0.022, 0.117], [0.025, 0.018, 0.012]), c: "#4fb0e8", m: "vidrio" },
           { f: elipsoide([s * 0.052, 0.022, 0.129], [0.006, 0.016, 0.006]), c: "#161b14" },
         ]
-      : [{ f: tubo([[s * 0.028, 0.026, 0.122], [s * 0.052, 0.014, 0.127], [s * 0.078, 0.028, 0.114]], 0.005), c: "#4a2a16" }],
+      : [{ f: tubo([[s * 0.028, 0.026, 0.122], [s * 0.052, 0.014, 0.127], [s * 0.078, 0.028, 0.114]], 0.005), c: "#cbb190" }],
   ), 0.006);
 }
 
 function oreja(lado: number) {
   const g = new Group().add(voxel([
-    parte(tubo([[0, 0, 0], [lado * 0.022, 0.085, -0.005]], (t) => 0.042 * (1 - t) + 0.006)),
-    { f: tubo([[0, 0.012, 0.028], [lado * 0.016, 0.058, 0.012]], (t) => 0.02 * (1 - t) + 0.004), c: "#e6a7a0" },
+    parte(tubo([[0, 0, 0], [lado * 0.022, 0.085, -0.005]], (t) => 0.042 * (1 - t) + 0.006), sepia),
+    { f: tubo([[0, 0.012, 0.028], [lado * 0.016, 0.058, 0.012]], (t) => 0.02 * (1 - t) + 0.004), c: "#9a6a60" },
   ], 0.008));
   g.position.set(lado * 0.072, 0.082, 0.01);
   return g;
@@ -89,7 +94,7 @@ export function gato(): { grupo: Group; animar: (t: number) => void; acariciar: 
   // La cola envuelve el cuerpo por delante, en tramos que se mecen.
   const cola = Array.from({ length: 16 }, (_, i) => {
     const t = i / 15, r = 0.052 - t * 0.022;
-    const tramo = voxel([parte(esfera([0, 0, 0], r), t > 0.82 ? () => CLARO : (x, y, z) => pelaje(x + t, y, z))]);
+    const tramo = voxel([parte(esfera([0, 0, 0], r), (x, y, z) => sepia(x + t, y, z))]);
     tramo.userData.base = new Vector3(-0.33 + t * 0.5, 0.05 + Math.sin(t * Math.PI) * 0.015, 0.02 + Math.sin(t * Math.PI * 0.75) * 0.27);
     return tramo;
   });
