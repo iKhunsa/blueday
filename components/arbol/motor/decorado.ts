@@ -280,9 +280,9 @@ function sala(): Escenario3D {
   otraTaza.grupo.position.set(0.41, 0.4 + 2 * 0.98, 0.2);
   otraTaza.grupo.rotation.y = -0.5;
   estante.add(otraTaza.grupo);
-  /** Un sofá en el que sentarse: dónde quedan los ojos y hacia dónde se mira. */
-  const asiento = (mueble: Group, x: number, z: number, rumbo: number) => {
-    Object.assign(mueble.userData, { accion: "sofa", asiento: { x, z, rumbo } });
+  /** Un sofá en el que sentarse: en qué sitios quedan los ojos y hacia dónde se mira. */
+  const asiento = (mueble: Group, rumbo: number, ...sitios: [x: number, z: number][]) => {
+    Object.assign(mueble.userData, { accion: "sofa", asiento: { rumbo, sitios: sitios.map(([x, z]) => ({ x, z })) } });
     return mueble;
   };
   const grupo = new Group().add(
@@ -296,7 +296,7 @@ function sala(): Escenario3D {
     ...huecos.map((h) => h.claro.grupo),
     en(fuego.grupo, 3, 0, Z0 + 0.28),
     en(estante, X - 0.55, 0, 2.2, -Math.PI / 2),
-    asiento(en(sofa("#285a43", "#1d4231", ["#c6a15b", "#8a171d"]), -5.55, 0, 3.9, Math.PI / 2), -5.35, 4.65, -Math.PI / 2),
+    asiento(en(sofa("#285a43", "#1d4231", ["#c6a15b", "#8a171d"]), -5.55, 0, 3.9, Math.PI / 2), -Math.PI / 2, [-5.35, 4.75]),
     en(mesaLado, -5.4, 0, 0.3, 0.5),
     en(alfombra(4.6, 3.2), -4.1, 0.01, 4.2),
     // El gato, en el cojín del sofá.
@@ -328,7 +328,7 @@ function sala(): Escenario3D {
     ...techo.map((l) => l.grupo),
     tejado(),
     en(tecla.grupo, 1.55, 1.95, Z1 - 0.2, Math.PI),
-    asiento(en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI), -2.8, 9.5, 0),
+    asiento(en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI), 0, [-3.65, 9.5], [-1.95, 9.5]),
     en(mesaFrente, 0, 0, 9.9, 2.8),
     dinero,
     carro.grupo,

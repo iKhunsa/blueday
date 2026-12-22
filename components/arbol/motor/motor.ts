@@ -1840,10 +1840,16 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     tocar(clientX, clientY);
     let o: Object3D | null = rayo.intersectObjects([fondo.grupo, fondo.frente], true).find((t) => !(t.object instanceof Points))?.object ?? null;
     while (o && !o.userData.asiento) o = o.parent;
-    const sitio = o?.userData.asiento as { x: number; z: number; rumbo: number } | undefined;
-    if (!sitio || Math.hypot(sitio.x - ojos.x, sitio.z - ojos.z) > 5) return false;
-    caminante.asiento = { ...sitio, volver: caminante.asiento?.volver ?? caminante.postura };
-    caminante.postura = { ...caminante.postura, rumbo: sitio.rumbo, cabeceo: -0.18 };
+    const sofa = o?.userData.asiento as { rumbo: number; sitios: { x: number; z: number }[] } | undefined;
+    if (!sofa) return false;
+    // El sitio más cercano a donde se tocó.
+    const lejos = (p: { x: number; z: number }) => Math.hypot(p.x - puntoTocado.x, p.z - puntoTocado.z);
+    const sitio = sofa.sitios.reduce((mejor, p) => (lejos(p) < lejos(mejor) ? p : mejor));
+    if (Math.hypot(sitio.x - ojos.x, sitio.z - ojos.z) > 5) return false;
+    // Cambiando de sitio, el cuerpo también se desliza en vez de saltar.
+    if (caminante.asiento) sentado = false;
+    caminante.asiento = { ...sitio, rumbo: sofa.rumbo, volver: caminante.asiento?.volver ?? caminante.postura };
+    caminante.postura = { ...caminante.postura, rumbo: sofa.rumbo, cabeceo: -0.18 };
     return true;
   }
 
