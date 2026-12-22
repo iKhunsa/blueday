@@ -170,7 +170,107 @@ function corona(): Modelo {
   ], R + g * 0.8, cm(7));
 }
 
+/** Galleta de jengibre: plana, con su glaseado. */
+function galleta(): Modelo {
+  const g = cm(1.1), masa = "#a9713f";
+  const trozo = (a: Vec3, b: Vec3, r: number): Parte => ({ f: cortar(capsula(a, b, r), caja([0, 0, 0], [cm(9), cm(9), g])), c: masa });
+  return conColgador([
+    trozo([0, cm(2.9), 0], [0, cm(2.9), 0], cm(2.2)),
+    trozo([0, cm(0.8), 0], [0, cm(-1.4), 0], cm(1.9)),
+    trozo([cm(-3.3), cm(0.3), 0], [cm(3.3), cm(0.3), 0], cm(0.95)),
+    trozo([cm(-0.6), cm(-1.4), 0], [cm(-2.3), cm(-4.2), 0], cm(1.1)),
+    trozo([cm(0.6), cm(-1.4), 0], [cm(2.3), cm(-4.2), 0], cm(1.1)),
+    ...[-0.8, 0.8].map((x): Parte => ({ f: esfera([cm(x), cm(3.3), g], cm(0.42)), c: "#2a1b14" })),
+    { f: capsula([cm(-0.8), cm(2.1), g], [cm(0.8), cm(2.1), g], cm(0.28)), c: "#f4f1ea" },
+    ...[0.2, -1.2].map((y): Parte => ({ f: esfera([0, cm(y), g], cm(0.55)), c: ROJO, m: "satinado" })),
+    ...[-3.1, 3.1].map((x): Parte => ({ f: capsula([cm(x), cm(-0.5), g], [cm(x), cm(1), g], cm(0.28)), c: "#f4f1ea" })),
+  ], cm(5.1), cm(6));
+}
+
+function muneco(): Modelo {
+  const nieve = "#eef3f8";
+  const bola = (y: number, r: number): Parte => ({ f: esfera([0, cm(y), 0], cm(r)), c: nieve, m: "nacar" });
+  return conColgador([
+    bola(-2.6, 2.9), bola(1, 2.2), bola(3.7, 1.6),
+    { f: toro([0, cm(2.55), 0], cm(1.55), cm(0.55), "y"), c: ROJO, m: "tela" },
+    { f: capsula([cm(0.9), cm(2.4), cm(1.5)], [cm(1.2), cm(0.6), cm(2)], cm(0.45)), c: ROJO_HONDO, m: "tela" },
+    { f: capsula([0, cm(3.6), cm(1.4)], [0, cm(3.5), cm(2.7)], cm(0.3)), c: "#d8722c" },
+    ...[-0.6, 0.6].map((x): Parte => ({ f: esfera([cm(x), cm(4.2), cm(1.4)], cm(0.3)), c: "#1c1f26" })),
+    ...[1.2, 0.1].map((y): Parte => ({ f: esfera([0, cm(y), cm(2.15)], cm(0.36)), c: "#1c1f26" })),
+    { f: capsula([0, cm(4.9), 0], [0, cm(5.2), 0], cm(1.3)), c: "#1c1f26", m: "satinado" },
+    { f: capsula([0, cm(5.3), 0], [0, cm(6), 0], cm(0.85)), c: "#1c1f26", m: "satinado" },
+  ], cm(6.8), cm(6));
+}
+
+/** Media de Navidad. */
+function bota(): Modelo {
+  return conColgador([
+    { f: capsula([cm(-0.9), cm(2.6), 0], [cm(-0.9), cm(-2), 0], cm(1.9)), c: ROJO, m: "tela" },
+    { f: capsula([cm(-0.9), cm(-2.4), 0], [cm(2), cm(-3.2), 0], cm(1.75)), c: ROJO, m: "tela" },
+    { f: esfera([cm(2.6), cm(-3.3), 0], cm(1.6)), c: VERDE, m: "tela" },
+    { f: capsula([cm(-1.7), cm(3.5), 0], [cm(-0.1), cm(3.5), 0], cm(1.45)), c: "#f2ece0", m: "tela" },
+    ...[0.9, -0.8].map((y): Parte => ({ f: esfera([cm(-0.9), cm(y), cm(1.85)], cm(0.5)), c: ORO_CLARO, m: "metal" })),
+  ], cm(4.9), cm(5));
+}
+
+function cascabel(): Modelo {
+  const r = cm(3.6);
+  const ranura = caja([0, -r * 0.62, 0], [r, cm(0.45), cm(0.45)]);
+  return conColgador([
+    { f: restar(esfera([0, 0, 0], r), ranura), c: (_x, y) => (y > r * 0.35 ? ORO_CLARO : ORO), m: "metal" },
+    { f: toro([0, 0, 0], r * 0.97, cm(0.45), "y"), c: ORO_OSCURO, m: "metal" },
+    ...lazo({ centro: [0, r, cm(1)], ancho: cm(5.5), cinta: cm(1.3), color: VERDE, sombra: "#1d4231", grosor: LADO * 1.1, alzado: 0.35 }),
+  ], r + cm(0.9), cm(6));
+}
+
+/** Casita de jengibre con el tejado nevado. */
+function casita(): Modelo {
+  const techo = prisma([[cm(-4.4), cm(0.6)], [cm(4.4), cm(0.6)], [0, cm(4.6)]], cm(6.4), cm(0.4));
+  return conColgador([
+    { f: caja([0, cm(-1.8), 0], [cm(3.3), cm(2.7), cm(2.6)], cm(0.3)), c: "#a9713f" },
+    { f: techo, c: (x, y) => (y > cm(1.4) || Math.abs(x) > cm(3.3) ? "#eef3f8" : ROJO_HONDO), m: "satinado" },
+    { f: caja([0, cm(-3), cm(2.7)], [cm(0.9), cm(1.5), cm(0.3)]), c: "#643c2d" },
+    ...[-2.1, 2.1].map((x): Parte => ({ f: caja([cm(x), cm(-1), cm(2.7)], [cm(0.6), cm(0.6), cm(0.3)]), c: "#ffd489", m: "luz" })),
+  ], cm(4.6), cm(6), 0.009);
+}
+
+/** Farolillo encendido. */
+function farolillo(): Modelo {
+  const poste = (x: number, z: number): Parte => ({ f: capsula([cm(x), cm(-3), cm(z)], [cm(x), cm(2.6), cm(z)], cm(0.45)), c: ORO_OSCURO, m: "metal" });
+  return conColgador([
+    { f: caja([0, cm(-3.4), 0], [cm(2.7), cm(0.6), cm(2.7)], cm(0.3)), c: ORO, m: "metal" },
+    { f: caja([0, cm(2.9), 0], [cm(2.7), cm(0.6), cm(2.7)], cm(0.3)), c: ORO, m: "metal" },
+    { f: caja([0, cm(3.8), 0], [cm(1.5), cm(0.6), cm(1.5)], cm(0.4)), c: ORO, m: "metal" },
+    ...[-2.1, 2.1].flatMap((x) => [-2.1, 2.1].map((z) => poste(x, z))),
+    { f: elipsoide([0, cm(-0.8), 0], [cm(1.1), cm(1.9), cm(1.1)]), c: "#ffc46a", m: "luz" },
+    { f: capsula([0, cm(-3.2), 0], [0, cm(-2.2), 0], cm(0.8)), c: MARFIL },
+  ], cm(4.4), cm(6), 0.0085);
+}
+
+function muerdago(): Modelo {
+  const hoja = (x: number, y: number, giro: number): Parte => {
+    const [dx, dy] = [Math.sin(giro) * cm(2.2), -Math.cos(giro) * cm(2.2)];
+    return {
+      f: unir(capsula([cm(x), cm(y), 0], [cm(x) + dx, cm(y) + dy, 0], cm(0.6)), elipsoide([cm(x) + dx, cm(y) + dy, 0], [cm(1.35), cm(1.35), cm(0.7)])),
+      c: Math.abs(giro) > 0.5 ? "#326344" : "#477d50",
+    };
+  };
+  return conColgador([
+    { f: capsula([0, cm(3.2), 0], [0, cm(0.6), 0], cm(0.5)), c: "#43251f" },
+    hoja(0, 1.6, -1.3), hoja(0, 1.6, 1.3), hoja(0, 1, -0.55), hoja(0, 1, 0.55), hoja(0, 0.6, 0),
+    ...[[-0.8, 1], [0.8, 0.9], [0, 0]].map(([x, y]): Parte => ({ f: esfera([cm(x), cm(y), cm(0.8)], cm(0.75)), c: "#f4f1ea", m: "nacar" })),
+    ...lazo({ centro: [0, cm(2.6), cm(0.6)], ancho: cm(6), cinta: cm(1.4), color: ROJO, sombra: ROJO_HONDO, grosor: LADO * 1.1, alzado: 0.3 }),
+  ], cm(3.6), cm(5), 0.0085);
+}
+
 export const CLASICOS_MODELOS: Record<string, () => Modelo> = {
+  galleta,
+  muneco,
+  bota,
+  cascabel,
+  casita,
+  farolillo,
+  muerdago,
   baston: () => baston(ROJO),
   "baston-menta": () => baston(VERDE),
   campana,

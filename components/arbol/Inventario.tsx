@@ -11,6 +11,7 @@ import {
 } from "@/lib/arbol/estado";
 import { GUIRNALDA_MODELOS, muestraDe } from "@/lib/arbol/voxel/guirnaldas";
 import { ESTILOS_FALDA, ESTILOS_LUZ, NOMBRES_FORMA, NOMBRES_PIEZA, NOMBRES_TAMANO, modeloDe } from "@/lib/arbol/voxel/modelos";
+import { siluetaDe } from "@/lib/arbol/voxel/silueta";
 import { miniatura } from "./motor/miniaturas";
 
 export const PESTANAS = {
@@ -57,6 +58,7 @@ export function Miniatura({ clave, rejilla }: { clave: string; rejilla?: () => R
 }
 
 const muestras = Object.fromEntries(GUIRNALDAS.map((k) => [k, () => muestraDe(k)]));
+const siluetas = Object.fromEntries(FORMAS.map((k) => [k, () => siluetaDe(k)]));
 
 const Puntos = ({ colores }: { colores: string[] }) => (
   <span className="muestra-luz" aria-hidden="true">
@@ -136,7 +138,11 @@ export default function Inventario(props: Props) {
       opciones: elegibles("guirnaldas", GUIRNALDAS, (k) => [GUIRNALDA_MODELOS[k].nombre, <Miniatura key={k} clave={`muestra-${k}`} rejilla={muestras[k]} />]),
     }],
     arbol: () => [
-      { titulo: "Forma", opciones: ajustes("forma", FORMAS, (v) => NOMBRES_FORMA[v]) },
+      {
+        titulo: "Forma",
+        opciones: ajustes("forma", FORMAS, (v) => NOMBRES_FORMA[v])
+          .map((o) => ({ ...o, vista: <Miniatura clave={`arbol-${o.clave}`} rejilla={siluetas[o.clave]} /> })),
+      },
       { titulo: "Tamaño", opciones: ajustes("tamano", TAMANOS, (v) => NOMBRES_TAMANO[v]) },
       { titulo: "Falda", opciones: ajustes("falda", FALDAS, (v) => ESTILOS_FALDA[v].nombre) },
     ],

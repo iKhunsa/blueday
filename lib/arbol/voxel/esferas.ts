@@ -12,7 +12,41 @@ type Acabado = { c: string; m: Material; patron?: (x: number, y: number, z: numb
 const banda2 = (color: string, alto: number): Acabado["patron"] => (_x, y, _z, r) =>
   Math.abs(Math.abs(y / r) - 0.32) < alto ? color : null;
 
+/** Un paso entero del patrón, alterno: para franjas y cuadros. */
+const alterna = (v: number) => (Math.floor(v) & 1) === 1;
+
 const ACABADOS: Record<string, Acabado> = {
+  menta: { c: "#e9efe8", m: "satinado", patron: (x, y, z, r) => (alterna(((Math.atan2(x, z) + (y / r) * 1.6) * 8) / Math.PI) ? "#3f8f6f" : null) },
+  medianoche: {
+    c: "#1b2a4a", m: "vidrio",
+    patron: (x, y, z) => (ruido(Math.round(x * 95), Math.round(y * 95), Math.round(z * 95)) > 0.9 ? ORO_CLARO : null),
+  },
+  perla: { c: "#eee6dc", m: "nacar", patron: (_x, y, _z, r) => (Math.abs(y / r) < 0.13 ? ORO : null) },
+  escocesa: {
+    c: "#8a171d", m: "satinado",
+    patron: (x, y, z, r) => {
+      const u = alterna((Math.atan2(x, z) * 7) / Math.PI), v = alterna((y / r) * 2.6 + 0.5);
+      return u && v ? "#1d4231" : u || v ? "#285a43" : null;
+    },
+  },
+  lunares: {
+    c: "#b11112", m: "vidrio",
+    patron: (x, y, z, r) => {
+      // Lunares repartidos por igual: centros en espiral áurea.
+      for (let i = 0; i < 18; i++) {
+        const h = 1 - (2 * i + 1) / 18, s = Math.sqrt(1 - h * h), a = i * 2.39996;
+        if (Math.hypot(x / r - Math.cos(a) * s, y / r - h, z / r - Math.sin(a) * s) < 0.26) return "#f2ece0";
+      }
+      return null;
+    },
+  },
+  zigzag: {
+    c: "#285a43", m: "satinado",
+    patron: (x, y, z, r) => {
+      const t = ((Math.atan2(x, z) * 6) / Math.PI + 12) % 2;
+      return Math.abs(y / r - (Math.abs(t - 1) - 0.5) * 0.45) < 0.16 ? ORO_CLARO : null;
+    },
+  },
   roja: { c: "#b11112", m: "vidrio" },
   dorada: { c: ORO, m: "metal" },
   azul: { c: "#345d69", m: "satinado" },

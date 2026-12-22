@@ -36,6 +36,9 @@ test("medidas físicas dentro de lo pedido", () => {
     baston: [1, 10, 17], campana: [1, 8, 16], copo: [0, 8, 14], pina: [1, 7, 12], corazon: [0, 8, 13],
     lazo: [0, 10, 16], caramelo: [0, 6, 11], corona: [0, 10, 16], carambano: [1, 10, 17], pepinillo: [1, 8, 14],
     "estrella-oro": [0, 25, 35], "estrella-rubi": [0, 25, 35], "regalo-rayas": [0, 15, 21], "regalo-verde": [0, 40, 50],
+    galleta: [1, 8, 14], muneco: [1, 9, 16], bota: [1, 8, 13], cascabel: [0, 6, 10], casita: [0, 7, 11],
+    farolillo: [1, 8, 13], muerdago: [0, 6, 12], "estrella-cristal": [0, 22, 35], luna: [0, 22, 32],
+    "corazon-punta": [0, 18, 32], "gorro-punta": [1, 20, 34], "regalo-rosa": [0, 20, 28], "regalo-noche": [0, 25, 34],
   };
   for (const [id, [eje, min, max]] of Object.entries(RANGOS)) {
     const valor = aCm(medidas(modeloDe(id).rejilla).tamano[eje]);

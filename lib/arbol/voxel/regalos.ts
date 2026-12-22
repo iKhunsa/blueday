@@ -102,4 +102,8 @@ export const REGALOS_MODELOS: Record<string, () => Modelo> = {
   "regalo-morado": () => regalo({ ancho: 0.46, alto: 0.3, fondo: 0.34, lado: 0.017, papel: "#553366", sombra: "#3e254c", cinta: "#c6a15b", cintaSombra: "#96753a", tapa: false }),
   sombrerera,
   bolsa,
+  "regalo-rosa": () => regalo({ ancho: 0.42, alto: 0.4, fondo: 0.42, lado: 0.019, papel: "#d79aa6", sombra: "#b87886", cinta: "#f2ece0", cintaSombra: "#d8cfbd" }),
+  "regalo-celeste": () => regalo({ ancho: 0.32, alto: 0.5, fondo: 0.3, lado: 0.017, papel: "#8fb8d0", sombra: "#6f97b0", rayas: "#e6eef4", cinta: "#2d4658", cintaSombra: "#1f303d" }),
+  "regalo-kraft": () => regalo({ ancho: 0.62, alto: 0.3, fondo: 0.5, lado: 0.02, papel: "#b58a5c", sombra: "#94704a", cinta: "#8a171d", cintaSombra: "#64101a", tapa: false }),
+  "regalo-noche": () => regalo({ ancho: 0.5, alto: 0.54, fondo: 0.44, lado: 0.022, papel: "#1b2a4a", sombra: "#111c33", cinta: "#c6a15b", cintaSombra: "#96753a" }),
 };

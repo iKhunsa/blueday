@@ -83,7 +83,54 @@ function angel(): Modelo {
   ]);
 }
 
+/** Media luna con los cuernos hacia arriba y un lucero en medio. */
+function luna(): Modelo {
+  const R = 0.25, cy = SOPORTE + R * 0.92;
+  const tapa = { d: (_x: number, _y: number, z: number) => Math.abs(z) - 0.055, min: [-1, -1, -0.06] as Vec3, max: [1, 1, 0.06] as Vec3 };
+  const cuerno = restar(cortar(esfera([0, cy, 0], R), tapa), esfera([0, cy + R * 0.55, 0], R * 0.9));
+  return punta([
+    { f: capsula([0, SOPORTE * 0.6, 0], [0, cy - R * 0.7, 0], 0.026), c: ORO_OSCURO, m: "metal" },
+    { f: cuerno, c: ORO_CLARO, m: "metal" },
+    { f: capsula([0, cy - R * 0.7, 0], [0, cy + 0.02, 0], 0.014), c: ORO_OSCURO, m: "metal" },
+    { f: prisma(estrellaPuntos(5, 0.09, 0.042, cy + 0.06), 0.06, 0.02), c: "#fff0c2", m: "luz" },
+  ]);
+}
+
+function corazonPunta(): Modelo {
+  const R = 0.23, cy = SOPORTE + R * 0.95;
+  const forma = {
+    d: (x: number, y: number, z: number) => {
+      const X = (x / R) * 1.16, Y = ((y - cy) / R) * 1.14 + 0.12, Z = (z / R) * 2;
+      const v = (X * X + Z * Z + Y * Y - 1) ** 3 - X * X * Y ** 3 - 0.12 * Z * Z * Y ** 3;
+      return Math.sign(v) * Math.min(Math.abs(v) ** (1 / 3), 0.4) * R * 0.5;
+    },
+    min: [-R, cy - R, -R * 0.6] as Vec3, max: [R, cy + R, R * 0.6] as Vec3,
+  };
+  return punta([
+    { f: capsula([0, SOPORTE * 0.6, 0], [0, cy - R * 0.5, 0], 0.024), c: ORO_OSCURO, m: "metal" },
+    { f: forma, c: "#b11112", m: "vidrio" },
+    { f: elipsoide([0, cy, 0], [0.05, 0.05, 0.11]), c: "#ff9a9a", m: "luz" },
+  ]);
+}
+
+/** Gorro de Papá Noel puesto en la copa. */
+function gorroPunta(): Modelo {
+  // La boca del gorro queda plana, apoyada en el casquillo.
+  const cono = cortar(tubo(curva((t): Vec3 => [0, SOPORTE + t * 0.36, 0], 18), (t) => 0.15 * (1 - t) ** 1.1 + 0.03),
+    { d: (_x, y) => SOPORTE - 0.02 - y, min: [-1, -1, -1], max: [1, 1, 1] });
+  return punta([
+    { f: capsula([0, SOPORTE * 0.6, 0], [0, SOPORTE + 0.05, 0], 0.03), c: ORO_OSCURO, m: "metal" },
+    { f: cono, c: "#b3232b", m: "tela" },
+    { f: toro([0, SOPORTE + 0.035, 0], 0.15, 0.045, "y"), c: "#f7f3ea", m: "tela" },
+    { f: esfera([0, SOPORTE + 0.4, 0], 0.062), c: "#f7f3ea", m: "tela" },
+  ]);
+}
+
 export const PUNTAS_MODELOS: Record<string, () => Modelo> = {
+  "estrella-cristal": () => estrella(6, 0.29, 0.11, "#a9cfe8", "#eef8ff"),
+  luna,
+  "corazon-punta": corazonPunta,
+  "gorro-punta": gorroPunta,
   "estrella-oro": () => estrella(5, 0.29, 0.125, ORO, ORO_CLARO),
   "estrella-norte": () => {
     const largas = estrella(8, 0.3, 0.085, "#ead08f", "#fff0c2");

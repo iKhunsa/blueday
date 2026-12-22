@@ -276,3 +276,9 @@ teléfono real.
 - Trineo: aparece un reno gigante y se vuela en tercera persona (mirar para subir y bajar, W/S
   velocidad, A/D virar, E o tocar la nieve para aterrizar).
 - Shift para correr. Radio con siete canciones y modo aleatorio.
+
+### Más variedad en el editor
+
+6 esferas, 7 clásicos, 4 puntas, 4 regalos, 4 colores de luces, 6 guirnaldas y 5 formas de árbol
+(frondoso, por pisos, blanco, rosa y dorado), con miniatura de cada forma. Mismas reglas de medidas
+(centímetros), piezas conectadas y luz propia solo en lo que brilla (`lib/arbol/voxel/revisar.test.ts`).

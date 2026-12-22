@@ -7,11 +7,20 @@ import { clave, ruido, type Rejilla, type Vec3 } from "./rejilla.ts";
 export const LADO_HOJA = 0.042;
 
 /** Diámetros máximos por forma (u): el clásico queda en 4,3. */
-const RADIO_MAXIMO: Record<Config["forma"], number> = { clasico: 1.93, nevado: 1.93, azul: 1.86, alto: 1.55, mesa: 1.35 };
+const RADIO_MAXIMO: Record<Config["forma"], number> = {
+  clasico: 1.93, nevado: 1.93, azul: 1.86, alto: 1.55, mesa: 1.35, frondoso: 2.1, pisos: 2, blanco: 1.9, rosa: 1.75, dorado: 1.82,
+};
 const ESCALA_TAMANO: Record<Config["tamano"], number> = { grande: 1, mediano: 0.86 };
 
 const VERDES = ["#0f241c", "#173a29", "#244e35", "#35653f", "#4f7a4c"];
 const AZULADOS = ["#16303a", "#21474f", "#315f66", "#47797c", "#6f9a98"];
+/** Colores de aguja, de lo hondo a lo expuesto; los que no están usan el verde. */
+const PALETAS: Partial<Record<Config["forma"], string[]>> = {
+  azul: AZULADOS,
+  blanco: ["#7d8b9e", "#9dabbd", "#bfcbd9", "#dbe4ee", "#f2f6fb"],
+  rosa: ["#5e2b3f", "#8a415c", "#b5607c", "#d98a9f", "#f0b7c4"],
+  dorado: ["#4a3512", "#6f5119", "#977226", "#c29a3c", "#e5c46a"],
+};
 
 export type Anclaje = { id: string; pos: Vec3; normal: Vec3 };
 export type Follaje = {
@@ -60,7 +69,9 @@ function generar(config: Pick<Config, "forma" | "tamano">): Follaje {
   const { base, cima } = alturas(config);
   const alto = cima - base;
   const radioMax = RADIO_MAXIMO[config.forma] * ESCALA_TAMANO[config.tamano];
-  const paleta = config.forma === "azul" ? AZULADOS : VERDES;
+  const paleta = PALETAS[config.forma] ?? VERDES;
+  // Por pisos: faldones separados, con el aire entre uno y otro a la vista.
+  const pisos = config.forma === "pisos";
   const azar = aleatorio([...config.forma].reduce((s, c) => s * 31 + c.charCodeAt(0), 7) >>> 0);
   const rejilla: Rejilla = { lado: LADO_HOJA, celdas: new Map() };
   const anclajes: Anclaje[] = [];
@@ -101,12 +112,12 @@ function generar(config: Pick<Config, "forma" | "tamano">): Follaje {
   let piso = 0;
   while (y < cima - 0.3) {
     const largo = envolvente(y);
-    const ramas = Math.max(4, Math.round(4 + largo * 2.3));
+    const ramas = Math.max(4, Math.round((4 + largo * 2.3) * (pisos ? 2.6 : 1)));
     for (let r = 0; r < ramas; r++) {
       const ang = giro + (r / ramas) * Math.PI * 2 + (azar() - 0.5) * 0.5;
       const l = largo * (0.82 + azar() * 0.26);
       // Cada rama nace a su altura: así no se forman anillos.
-      const y0 = y + (azar() - 0.5) * 0.3;
+      const y0 = y + (azar() - 0.5) * (pisos ? 0.08 : 0.3);
       const radial: Vec3 = [Math.sin(ang), 0, Math.cos(ang)];
       // La rama baja al salir y levanta la punta.
       const punto = (t: number): Vec3 => [radial[0] * l * t, y0 + l * (0.22 * (1 - t) - 0.2 * t + 0.16 * t ** 3), radial[2] * l * t];
@@ -118,7 +129,7 @@ function generar(config: Pick<Config, "forma" | "tamano">): Follaje {
         const fino = 1 - t * 0.45;
         penacho(p, radial, 0.17, 0.11 * fino + 0.035, 0.095 * fino + 0.035);
         // Agujas colgantes bajo la rama: dan cuerpo entre un piso y el siguiente.
-        if (s % 2 === 0) penacho([p[0], p[1] - 0.09, p[2]], radial, 0.11, 0.075, 0.08);
+        if (s % 2 === 0 && !pisos) penacho([p[0], p[1] - 0.09, p[2]], radial, 0.11, 0.075, 0.08);
         // Ramillas a los lados, más cortas hacia la punta.
         for (const lado of [-1, 1]) {
           const a2 = ang + lado * (0.75 + azar() * 0.35);
@@ -131,14 +142,14 @@ function generar(config: Pick<Config, "forma" | "tamano">): Follaje {
       anclajes.push({ id: `${piso}-${r}`, pos: punta, normal: radial });
       if (l > 0.7) anclajes.push({ id: `${piso}-${r}m`, pos: punto(0.68), normal: radial });
     }
-    y += 0.15 + 0.07 * azar() + largo * 0.015;
+    y += pisos ? 0.56 : 0.15 + 0.07 * azar() + largo * 0.015;
     giro += 2.39996;
     piso++;
   }
 
   // Núcleo oscuro para que no se vea a través, sin rellenar el árbol entero.
   for (let h = base + 0.15; h < cima - 0.45; h += LADO_HOJA) {
-    const r = envolvente(h) * 0.3;
+    const r = envolvente(h) * (pisos ? 0.12 : 0.3);
     for (let a = 0; a < 6.28; a += LADO_HOJA / (r + 0.01)) pintar([Math.sin(a) * r, h, Math.cos(a) * r], paleta[0]);
   }
   // Copa: guía centrada en el eje (columna y coronilla de agujas).

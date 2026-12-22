@@ -19,6 +19,11 @@ const ESCALAS: Record<Config["forma"], [number, number]> = {
   azul: [1.08, 0.96],
   alto: [0.74, 1.08],
   mesa: [0.66, 0.66],
+  frondoso: [1.12, 0.96],
+  pisos: [1, 1],
+  blanco: [1, 1],
+  rosa: [0.9, 1.02],
+  dorado: [0.95, 1.02],
 };
 const ESCALA_TAMANO: Record<Config["tamano"], number> = { grande: 1, mediano: 0.84 };
 

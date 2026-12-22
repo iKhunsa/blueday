@@ -12,6 +12,7 @@ import { geometria, malla } from "./malla";
 const CORTE: Record<string, [altoCuerpo: number, corte: number]> = {
   "regalo-rojo": [0.46, 0.8], "regalo-verde": [0.38, 0.8], "regalo-azul": [0.62, 0.8], "regalo-dorado": [0.24, 0.78],
   "regalo-rayas": [0.28, 0.8], "regalo-morado": [0.3, 0.85], sombrerera: [0.34, 0.78], bolsa: [0.4, 2],
+  "regalo-rosa": [0.4, 0.8], "regalo-celeste": [0.5, 0.8], "regalo-kraft": [0.3, 0.85], "regalo-noche": [0.54, 0.8],
 };
 /** Grosor de las paredes, en vóxeles. */
 const PARED = 2;

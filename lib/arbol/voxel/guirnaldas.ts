@@ -1,6 +1,6 @@
 // Cada guirnalda es una sarta de eslabones modelados con su eje en +X.
 // Medidas en unidades del mundo.
-import { banda, caja, capsula, cortar, curva, esfera, unir } from "./formas.ts";
+import { banda, caja, capsula, cortar, curva, esfera, restar, unir } from "./formas.ts";
 import { ORO } from "./modelo.ts";
 import { ruido, voxelizar, type Material, type Parte, type Rejilla, type Vec3 } from "./rejilla.ts";
 
@@ -70,14 +70,41 @@ const oropel = (nombre: string, tonos: [string, string]): Guirnalda => ({
 });
 
 /** Tramo de cinta: cara, revés más oscuro y ribetes dorados. */
-const tramoCinta: Eslabon = {
+const tramoCinta = (cara: string, reves: string): Eslabon => ({
   largo: 0.036,
   rejilla: perezoso(0.006, () => [
-    { f: caja([0, 0, 0.003], [0.024, 0.048, 0.003]), c: "#b11112", m: "tela" },
-    { f: caja([0, 0, -0.003], [0.024, 0.048, 0.003]), c: "#6d0f14", m: "tela" },
+    { f: caja([0, 0, 0.003], [0.024, 0.048, 0.003]), c: cara, m: "tela" },
+    { f: caja([0, 0, -0.003], [0.024, 0.048, 0.003]), c: reves, m: "tela" },
     { f: unir(caja([0, 0.048, 0], [0.024, 0.005, 0.006]), caja([0, -0.048, 0], [0.024, 0.005, 0.006])), c: ORO, m: "metal" },
   ]),
-};
+});
+
+/** Cascabel: bola de latón con su ranura. */
+const cascabelito = (c: string): Eslabon => ({
+  largo: 0.046,
+  rejilla: perezoso(0.0058, () => [{ f: restar(esfera([0, 0, 0], 0.021), caja([0, -0.013, 0], [0.03, 0.004, 0.004])), c, m: "metal" }]),
+});
+
+/** Caramelo envuelto: cuerpo a franjas y las dos puntas retorcidas. */
+const dulce = (color: string): Eslabon => ({
+  largo: 0.064,
+  rejilla: perezoso(0.0062, () => [
+    { f: esfera([0, 0, 0], 0.019), c: (x) => (Math.floor((x + 1) / 0.0075) % 2 ? color : "#f2ece0"), m: "satinado" },
+    ...[-1, 1].map((s): Parte => ({ f: capsula([s * 0.016, 0, 0], [s * 0.03, 0.009, 0], 0.0062), c: color, m: "satinado" })),
+  ]),
+});
+
+/** Racimo de arándanos con una hojita. */
+const racimo = (semilla: number): Eslabon => ({
+  largo: 0.05,
+  rejilla: perezoso(0.0068, () => [
+    ...Array.from({ length: 4 }, (_, i): Parte => {
+      const c = [0, 1, 2].map((k) => (ruido(semilla, i, k) - 0.5) * 0.024) as Vec3;
+      return { f: esfera(c, 0.0115), c: ruido(i, semilla, 5) > 0.5 ? "#a4161c" : "#7d0f16", m: "satinado" };
+    }),
+    { f: capsula([0, 0, 0], [0.02, 0.022, 0.004], 0.0075), c: "#326344", m: "mate" },
+  ]),
+});
 
 const LARGO_ARGOLLA = 0.124;
 const PAPEL = 0.006;
@@ -125,7 +152,40 @@ export const GUIRNALDA_MODELOS: Record<string, Guirnalda> = {
   },
   "cinta-roja": {
     nombre: "Cinta roja",
-    eslabones: [tramoCinta],
+    eslabones: [tramoCinta("#b11112", "#6d0f14")],
+    hueco: -0.006,
+    vuelta: (i) => Math.sin(i * 0.2) * 0.55,
+    caida: 0.12,
+  },
+  "oropel-verde": oropel("Oropel verde", ["#2f7a44", "#7fc08a"]),
+  "oropel-rosa": oropel("Oropel rosa", ["#d76f8d", "#f6c3d0"]),
+  cascabeles: {
+    nombre: "Cascabeles",
+    eslabones: [cascabelito("#c6a15b"), cascabelito("#b9c2cc")],
+    hueco: 0.012,
+    vuelta: (i) => Math.sin(i) * 0.4,
+    hilo: { color: "#8a171d", radio: 0.003 },
+    caida: 0.1,
+  },
+  caramelos: {
+    nombre: "Caramelos",
+    eslabones: [dulce("#b11112"), dulce("#285a43")],
+    hueco: 0.008,
+    vuelta: (i) => i * 0.9,
+    hilo: { color: "#bfae8c", radio: 0.0022 },
+    caida: 0.1,
+  },
+  arandanos: {
+    nombre: "Arándanos",
+    eslabones: [racimo(2), racimo(6), racimo(11)],
+    hueco: -0.006,
+    vuelta: (i) => i * 2.1,
+    hilo: { color: "#643c2d", radio: 0.0028 },
+    caida: 0.1,
+  },
+  "cinta-verde": {
+    nombre: "Cinta verde",
+    eslabones: [tramoCinta("#2f7a44", "#1d4d2b")],
     hueco: -0.006,
     vuelta: (i) => Math.sin(i * 0.2) * 0.55,
     caida: 0.12,

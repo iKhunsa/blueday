@@ -10,6 +10,10 @@ export const NOMBRES_PIEZA: Record<string, string> = {
   roja: "Roja", dorada: "Dorada", azul: "Azul", verde: "Verde", plateada: "Plateada", morada: "Morada",
   rosa: "Rosa", naranja: "Naranja", turquesa: "Turquesa", cobre: "Cobre", nevada: "Nevada", brillante: "Brillante",
   rayada: "Rayada", "plata-antigua": "Plata antigua", gota: "Gota", finial: "Finial", "campana-vidrio": "Campana de vidrio",
+  menta: "Menta", medianoche: "Medianoche", perla: "Perla", escocesa: "Escocesa", lunares: "Lunares", zigzag: "Zigzag",
+  galleta: "Galleta", muneco: "Muñeco de nieve", bota: "Bota", cascabel: "Cascabel", casita: "Casita", farolillo: "Farolillo", muerdago: "Muérdago",
+  "regalo-rosa": "Rosa", "regalo-celeste": "Celeste", "regalo-kraft": "Kraft", "regalo-noche": "Noche",
+  "estrella-cristal": "Cristal", luna: "Luna", "corazon-punta": "Corazón", "gorro-punta": "Gorro",
   baston: "Bastón", "baston-menta": "Bastón menta", campana: "Campana", lazo: "Lazo", copo: "Copo",
   carambano: "Carámbano", pina: "Piña", corazon: "Corazón", "estrella-fieltro": "Estrella de fieltro",
   "arbol-fieltro": "Arbolito", caramelo: "Caramelo", pepinillo: "Pepinillo", corona: "Corona",
@@ -51,10 +55,15 @@ export const ESTILOS_LUZ: Record<string, { nombre: string; colores: string[] }> 
   calida: { nombre: "Blanco cálido", colores: ["#ffb65c"] },
   azulada: { nombre: "Blanco azulado", colores: ["#dbeaff", "#8ab4f4"] },
   secuencia: { nombre: "En secuencia", colores: ["#ff5348", "#4fce85", "#ffe2a6"] },
+  rosada: { nombre: "Rosada", colores: ["#ff8fb1", "#ffc2d4", "#ffe0c2"] },
+  hielo: { nombre: "Hielo", colores: ["#9fe8ff", "#e6fbff", "#b9c8ff"] },
+  navidad: { nombre: "Rojo y verde", colores: ["#ff4438", "#3ecf6e"] },
+  arcoiris: { nombre: "Arcoíris", colores: ["#ff4d4d", "#ff9f40", "#ffd93d", "#4cd97b", "#4aa8ff", "#9b6bff"] },
 };
 
 export const NOMBRES_FORMA: Record<Config["forma"], string> = {
   clasico: "Pino clásico", nevado: "Nevado", azul: "Abeto azul", alto: "Alto y delgado", mesa: "De mesa",
+  frondoso: "Frondoso", pisos: "Por pisos", blanco: "Blanco", rosa: "Rosa", dorado: "Dorado",
 };
 export const NOMBRES_TAMANO: Record<Config["tamano"], string> = { grande: "Grande", mediano: "Mediano" };
 export const ESTILOS_FALDA: Record<Config["falda"], { nombre: string; tela: string; pliegue: string; borde: string }> = {
