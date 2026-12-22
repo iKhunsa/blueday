@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { FECHA_INICIO, TIMEZONE } from "@/lib/config";
 import { getNumeroDia } from "@/lib/fechas";
+import Cielo from "./Cielo";
 import Crucigrama from "./Crucigrama";
 
 type FrasePlana = {
@@ -307,8 +308,11 @@ export default function FraseDelDia({
   const mostrada = vistaEnVivo ?? hoy;
   const numeroMostrado = vistaEnVivo ? getNumeroDia(vistaEnVivo.fecha) : numeroDia;
 
+  const esNavidad = /-12-(24|25)$/.test(mostrada.fecha);
+
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center px-6 text-center">
+      <Cielo navidad={esNavidad} />
       {/* key por fecha: al cambiar de noche se remonta y las animaciones CSS
           de entrada se reproducen otra vez, como si la frase amaneciera en vivo. */}
       <div

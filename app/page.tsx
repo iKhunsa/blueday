@@ -1,4 +1,3 @@
-import Cielo from "@/components/Cielo";
 import FraseDelDia from "@/components/FraseDelDia";
 import { getFraseDeHoy } from "@/lib/frases";
 
@@ -12,10 +11,5 @@ export const dynamic = "force-static";
 export default function Home() {
   const { hoy, numeroDia, anteriores } = getFraseDeHoy();
 
-  return (
-    <>
-      <Cielo />
-      <FraseDelDia hoy={hoy} numeroDia={numeroDia} anteriores={anteriores} />
-    </>
-  );
+  return <FraseDelDia hoy={hoy} numeroDia={numeroDia} anteriores={anteriores} />;
 }

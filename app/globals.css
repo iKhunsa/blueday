@@ -102,6 +102,96 @@ body {
   filter: blur(20px);
 }
 
+/* ---- Navidad (24 y 25 de diciembre) ---- */
+.cielo-navidad {
+  /* noche verde pino → resplandor rojo cálido → nieve */
+  background: linear-gradient(
+    to bottom,
+    #01040a 0%,
+    #03100f 34%,
+    #0a3530 54%,
+    #14493c 64%,
+    #6e1f30 76%,
+    #732a3e 89%, /* la fecha cae aquí: se mantiene oscuro para que se lea */
+    #dcd3df 96%,
+    #f4f8ff 100%
+  );
+}
+
+.guirnalda {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(env(safe-area-inset-top) + 6px);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-inline: 8px;
+}
+
+.guirnalda span {
+  width: 7px;
+  height: 10px;
+  border-radius: 9999px;
+  background: currentColor;
+  color: #ff5a5f;
+  box-shadow: 0 0 10px 2px currentColor;
+  animation: titilar 2.4s ease-in-out infinite;
+}
+
+/* colores alternos y caída del cable en ondas */
+.guirnalda span:nth-child(4n + 2) {
+  color: #ffd166;
+  animation-delay: 0.6s;
+}
+.guirnalda span:nth-child(4n + 3) {
+  color: #59d68a;
+  animation-delay: 1.2s;
+}
+.guirnalda span:nth-child(4n) {
+  color: #8ab8ff;
+  animation-delay: 1.8s;
+}
+.guirnalda span:nth-child(6n + 2),
+.guirnalda span:nth-child(6n) {
+  margin-top: 7px;
+}
+.guirnalda span:nth-child(6n + 3),
+.guirnalda span:nth-child(6n + 5) {
+  margin-top: 12px;
+}
+.guirnalda span:nth-child(6n + 4) {
+  margin-top: 14px;
+}
+
+.estrella-belen {
+  position: absolute;
+  top: 9%;
+  right: 12%;
+  width: 46px;
+  height: 46px;
+  background: #ffe9a8;
+  clip-path: polygon(50% 0, 56% 42%, 100% 50%, 56% 58%, 50% 100%, 44% 58%, 0 50%, 44% 42%);
+  filter: brightness(1.1);
+  animation: destello-pulso 3s ease-in-out infinite;
+}
+
+.copo {
+  position: absolute;
+  top: 0;
+  background: #fff;
+  border-radius: 9999px;
+  animation: nevar linear infinite;
+}
+
+@keyframes nevar {
+  from {
+    transform: translate(0, -2vh);
+  }
+  to {
+    transform: translate(4vw, 102vh);
+  }
+}
+
 /* ---- entrada del contenido ----
    CSS puro: el texto aparece aunque el JS falle (antes dependía de
    framer-motion y un error de hidratación dejaba todo en opacity:0). */
@@ -140,8 +230,13 @@ body {
   .aparecer-suave,
   .destello,
   .estrella,
-  .fugaz {
+  .fugaz,
+  .guirnalda span,
+  .estrella-belen {
     animation: none;
+  }
+  .copo {
+    display: none;
   }
 }
 
