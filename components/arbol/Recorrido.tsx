@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as EventoPuntero } from "react";
 import type { Paso } from "@/lib/arbol/caminar";
 import { REGALOS, type Estado } from "@/lib/arbol/estado";
+import { useMando } from "./useMando";
 import { bajarDelTrineo, crearCaminante, crearMotor, girarVista, levantarse, saltar, type Motor } from "./motor/motor";
 import {
   aterrizaje, casetera, chimenea, estaCallado, golpecito, interruptorClic, paso, porDistancia, ronroneo, salto,
@@ -236,6 +237,11 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     return () => window.removeEventListener("keydown", alTeclear, true);
   }, [leyendo]);
 
+  const alternarTercera = () => {
+    caminante.tercera = !tercera;
+    setTercera(!tercera);
+  };
+
   const brincar = () => {
     if (saltar(caminante)) salto();
     setSentado(false);
@@ -325,19 +331,23 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   const alSoltar = (e: EventoPuntero) => {
     const fue = arrastre.current;
     arrastre.current = null;
-    if (!fue || fue.recorrido > TOQUE) return;
+    if (fue && fue.recorrido <= TOQUE) usar(e.clientX, e.clientY);
+  };
+
+  /** Lo que hace un toque en ese punto de la pantalla. */
+  const usar = (x: number, y: number) => {
     if (motor?.leyendo()) {
-      const sentido = motor.tocarLibro(e.clientX, e.clientY);
+      const sentido = motor.tocarLibro(x, y);
       return sentido ? hojear(sentido) : cerrarLibro();
     }
-    const cosa = motor?.tocar(e.clientX, e.clientY);
+    const cosa = motor?.tocar(x, y);
     if (cosa === "interruptor") {
       interruptorClic();
       return alPulsarLuz();
     }
     if (cosa === "radio") return setRadio(true);
     if (cosa === "sofa") {
-      if (!motor!.sentarse(e.clientX, e.clientY)) return setAviso("Acércate un poco más");
+      if (!motor!.sentarse(x, y)) return setAviso("Acércate un poco más");
       // Suena al tocar el cojín, no al pulsar.
       window.setTimeout(sentarse, 1150);
       setSentado(true);
@@ -447,7 +457,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       });
       return;
     }
-    const id = motor?.localizar(e.clientX, e.clientY).pieza;
+    const id = motor?.localizar(x, y).pieza;
     if (estado.fotos.some((f) => f.id === id)) return setFotoAbierta(id!);
     const tipo = estado.items.find((i) => i.id === id)?.tipo;
     if (tipo && (REGALOS as readonly string[]).includes(tipo)) {
@@ -461,6 +471,40 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     }
   };
 
+  const conMando = useMando({
+    pulsar: (boton) => {
+      // Con un panel abierto, el mando solo sirve para cerrarlo.
+      if (detenido) {
+        if (boton === "circulo") [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].filter((d) => d !== dialogo.current).at(-1)?.close();
+        return;
+      }
+      if (boton === "equis") brincar();
+      else if (boton === "cuadrado") usar(window.innerWidth / 2, window.innerHeight / 2);
+      else if (boton === "triangulo") alternarTercera();
+      else if (boton === "options") setLimpio((v) => !v);
+      else if (boton === "l1" || boton === "r1") {
+        if (leyendo) hojear(boton === "r1" ? 1 : -1);
+      } else if (boton === "circulo") {
+        if (leyendo) return cerrarLibro();
+        if (volando) return bajarDelTrineo(caminante);
+        if (sentado) {
+          levantarse(caminante);
+          setSentado(false);
+        }
+      }
+    },
+    mirar: (dx, dy) => {
+      if (!detenido) girarVista(caminante, dx, dy);
+    },
+    andar: (pasos, corre) => {
+      if (detenido) return;
+      caminante.corre = corre;
+      if (pasos.size) setSentado(false);
+      caminante.pasos.clear();
+      pasos.forEach((paso) => caminante.pasos.add(paso));
+    },
+  });
+
   return (
     <dialog ref={dialogo}
       onCancel={(e) => {
@@ -473,6 +517,9 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       className="m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-black p-0 text-[var(--texto)] outline-none">
       <canvas ref={lienzo} className="block h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
         onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={alSoltar} />
+
+      {/* Con mando se actúa sobre lo que queda en el centro. */}
+      {conMando && !leyendo && <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/60 bg-white/90" />}
 
       <button onClick={() => dialogo.current?.close()} className="boton-arbol absolute left-4 top-[calc(env(safe-area-inset-top)+1rem)]">
         ← Salir
@@ -512,11 +559,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         <button onClick={() => setSonido(!sonido)} aria-pressed={sonido} className="boton-arbol">{sonido ? "🔊" : "🔇"} Sonido del juego</button>
         {volando && <button className="boton-arbol" onClick={() => bajarDelTrineo(caminante)}>🛷 Bajar del trineo</button>}
         <button onClick={brincar} className="boton-arbol" data-pulsado={pulsadas.has("salto")}>{volando ? "⤒ Subir" : "⤒ Saltar"}</button>
-        <button className="boton-arbol" aria-pressed={tercera}
-          onClick={() => {
-            caminante.tercera = !tercera;
-            setTercera(!tercera);
-          }}>
+        <button className="boton-arbol" aria-pressed={tercera} onClick={alternarTercera}>
           👤 Tercera persona
         </button>
         {sentado && (
@@ -527,6 +570,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         <summary className="boton-arbol list-none">Controles</summary>
         <div className="mt-2 flex flex-col gap-2 rounded-2xl border border-white/15 bg-[#040d24]/90 p-3 text-left">
           <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; con Shift corres; salta con la barra espaciadora; Tab oculta los botones. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, los libros, las ventanas, la puerta, la copa del árbol o el interruptor, las velas, las plantas, el muñeco. Fuera, el trineo: mira arriba o abajo para subir o bajar, W/S velocidad, A/D virar; toca el suelo o pulsa E para aterrizar. Y mira las medias de la chimenea.</p>
+          <p>Mando de PS4: palanca izquierda camina (L2 o R2 corren) y la derecha mira; ✕ salta, □ usa lo que está en el punto del centro, △ tercera persona, ○ cierra o se levanta, L1 y R1 pasan las hojas y Options oculta los botones.</p>
           <label className="flex flex-col gap-1">
             Sensibilidad
             <input type="range" min="0.4" max="2" step="0.1" value={ajustes.sensibilidad}
