@@ -3,9 +3,9 @@
 // public/musica/lista.json.
 
 export type Pista = { titulo: string; archivo: string };
-export type Radio = { pistas: Pista[]; indice: number; sonando: boolean; volumen: number; aleatorio: boolean };
+export type Radio = { pistas: Pista[]; indice: number; sonando: boolean; volumen: number; aleatorio: boolean; repetir: boolean };
 
-let estado: Radio = { pistas: [], indice: 0, sonando: false, volumen: 0.6, aleatorio: false };
+let estado: Radio = { pistas: [], indice: 0, sonando: false, volumen: 0.6, aleatorio: false, repetir: false };
 let audio: HTMLAudioElement | null = null;
 /** Atenuación por distancia y silencio general, aparte del volumen elegido. */
 let cercania = 1;
@@ -28,6 +28,7 @@ function reproductor() {
   audio = new Audio();
   audio.volume = estado.volumen * cercania;
   audio.muted = muda;
+  audio.loop = estado.repetir;
   audio.onended = () => cambiarPista(1);
   audio.onplay = () => publicar({ sonando: true });
   audio.onpause = () => publicar({ sonando: false });
@@ -57,6 +58,12 @@ export function cambiarPista(salto: number) {
 }
 
 export const alternarAleatorio = () => publicar({ aleatorio: !estado.aleatorio });
+
+/** La canción puesta vuelve a empezar al acabar, hasta que se cambie. */
+export function alternarRepetir() {
+  publicar({ repetir: !estado.repetir });
+  reproductor().loop = estado.repetir;
+}
 
 export function alternarRadio() {
   const r = reproductor();

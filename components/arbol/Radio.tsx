@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { alternarAleatorio, alternarRadio, cambiarPista, cargarPistas, elegirPista, escucharRadio, leerRadio, ponerVolumen } from "@/lib/arbol/radio";
+import { alternarAleatorio, alternarRadio, alternarRepetir, cambiarPista, cargarPistas, elegirPista, escucharRadio, leerRadio, ponerVolumen } from "@/lib/arbol/radio";
 
 export default function Radio({ alCerrar }: { alCerrar: () => void }) {
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -27,9 +27,10 @@ export default function Radio({ alCerrar }: { alCerrar: () => void }) {
         <button className="boton-arbol h-12 w-12" aria-label="Canción siguiente" onClick={() => cambiarPista(1)}>⏭</button>
       </div>
 
-      <button className="boton-arbol mt-3 w-full" aria-pressed={radio.aleatorio} onClick={alternarAleatorio}>
-        🔀 Aleatorio
-      </button>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button className="boton-arbol" aria-pressed={radio.aleatorio} onClick={alternarAleatorio}>🔀 Aleatorio</button>
+        <button className="boton-arbol" aria-pressed={radio.repetir} onClick={alternarRepetir}>🔂 Repetir esta</button>
+      </div>
 
       <label className="mt-4 flex items-center gap-3 text-sm">
         Volumen
