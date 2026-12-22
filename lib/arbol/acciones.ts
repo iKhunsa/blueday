@@ -2,7 +2,7 @@
 // así se pinta, se guarda y se deshace igual, sea cual sea.
 import {
   CLASICOS, CONFIG_INICIAL, ESFERAS, GUIRNALDAS, LUCES, PUNTAS, REGALOS,
-  type Estado, type Item, type Operacion, type Pieza, type Punto, type Trazo,
+  type Apoyo, type Estado, type Item, type Operacion, type Pieza, type Punto, type Trazo,
 } from "./estado.ts";
 import { anclajesDe, type Anclaje } from "./anclajes.ts";
 import { colocar, colocarTodas, cuelga, fichaDe } from "./colocacion.ts";
@@ -36,10 +36,10 @@ export function colgarPieza(estado: Estado, elegida: string, punto: Punto, lado 
   return [poner(enSuRama(estado, { id: nuevoId(), tipo, x, y, a: lado }))];
 }
 
-export const nuevoTrazo = (clase: Trazo["clase"], estilo: string, puntos: Punto[], a = 0): Operacion => ({
+export const nuevoTrazo = (clase: Trazo["clase"], estilo: string, puntos: Punto[], a = 0, q?: Apoyo[]): Operacion => ({
   t: "poner",
   coleccion: "trazos",
-  valor: { id: nuevoId(), clase, estilo, puntos, a },
+  valor: { id: nuevoId(), clase, estilo, puntos, a, ...(q ? { q } : {}) },
 });
 
 export type ModoEnvolver = "espiral" | "anillos";

@@ -11,9 +11,9 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { andar, mirar, type Paso, type Postura } from "@/lib/arbol/caminar";
 import { colocar, cuelga, type Bola, type Colocacion } from "@/lib/arbol/colocacion";
-import type { Estado, Pieza, Punto, Trazo } from "@/lib/arbol/estado";
+import type { Apoyo, Estado, Pieza, Punto, Trazo } from "@/lib/arbol/estado";
 import { alLienzo } from "@/lib/arbol/superficie";
-import { trayectoria } from "@/lib/arbol/trayectorias";
+import { apoyoDe, lineaDe } from "@/lib/arbol/trayectorias";
 import { follaje } from "@/lib/arbol/voxel/follaje";
 import { ALTURA_OJOS } from "@/lib/arbol/unidades";
 import { arbol } from "./arbol3d";
@@ -30,7 +30,7 @@ export type Vista = {
   borrador: Omit<Trazo, "id"> | null;
 };
 
-export type Toque = { punto: Punto; pieza: string | null; trazo: string | null; lado: number };
+export type Toque = { punto: Punto; pieza: string | null; trazo: string | null; lado: number; apoyo: Apoyo | null };
 
 export type Calidad = "baja" | "media" | "alta";
 const PERFILES: Record<Calidad, { dpr: number; sombra: number; bloom: boolean; reflejos: boolean; fps: number }> = {
@@ -147,6 +147,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
   let fondo: Escenario3D | null = null;
   let claveFondo = "";
+  let luzApagada = false;
   let claveArbol = "";
   let arbolActual: Group | null = null;
   let radioTronco = 1.5;
@@ -265,6 +266,20 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     sol.color.set(fuera ? "#bcd2ee" : "#ffd9ab");
     cielo.intensity = ((noche ? 0.3 : 0.55) + (caminante ? 0.35 : 0)) * (fuera ? 0.8 : 1);
     sol.intensity = (noche ? 0.75 : 1.45) * (fuera ? 0.6 : 1);
+    // Interruptor de la sala: a oscuras quedan la luna, la chimenea y las luces del árbol.
+    const apagada = !fuera && config.luz === false;
+    if (apagada) {
+      cielo.intensity *= 0.16;
+      sol.intensity *= 0.1;
+    }
+    relleno.intensity = apagada ? 0.02 : 0.25;
+    lamparas.forEach((l) => (l.intensity = apagada ? 0 : 16));
+    if (perfil.reflejos) escena.environmentIntensity = apagada ? 0.05 : 0.3;
+    fondo?.pulsar?.(!apagada);
+    if (luzApagada !== apagada) {
+      luzApagada = apagada;
+      sombras = true;
+    }
     const hayLuces = trazos.some((t) => t.clase === "luz");
     resplandor.forEach((l) => (l.intensity = noche && hayLuces ? 1.7 : 0));
 
@@ -291,7 +306,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     let puntosDeTiras: [number, number, number][] | null = null;
     const guias = () =>
       (puntosDeTiras ??= trazos.flatMap((t) =>
-        trayectoria(t.puntos, t.a ?? 0, config, 0.05, 0.09)
+        lineaDe(t, config, 0.05, 0.09)
           .filter((_, i) => i % 10 === 0)
           .map((p): [number, number, number] => [p.x, p.y, p.z]),
       ));
@@ -388,7 +403,13 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       rayo.ray.intersectPlane(suelo, corte);
       punto = [300 + corte.x * 100, 560 + (corte.z - 1) * 100];
     }
-    return { punto, pieza: de("pieza") ?? piezaCercana(clientX, clientY, hoja ? hoja.distance : Infinity), trazo: de("trazo"), lado: lado() };
+    // Punto exacto de la rama tocada, en el espacio del árbol sin girar.
+    let apoyo: Apoyo | null = null;
+    if (hoja) {
+      const local = hoja.point.clone().applyAxisAngle(new Vector3(0, 1, 0), -torno);
+      apoyo = apoyoDe([local.x, local.y, local.z], config);
+    }
+    return { punto, pieza: de("pieza") ?? piezaCercana(clientX, clientY, hoja ? hoja.distance : Infinity), trazo: de("trazo"), lado: lado(), apoyo };
   }
 
   /** Margen de toque como el de un botón: los adornos miden pocos píxeles. */
@@ -412,6 +433,16 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       }
     }
     return mejor;
+  }
+
+  /** ¿El puntero está sobre el interruptor de la puerta? */
+  function tocaInterruptor(clientX: number, clientY: number): boolean {
+    const tecla = fondo?.frente.getObjectByName("interruptor");
+    if (!tecla || !fondo!.frente.visible) return false;
+    const caja = lienzo.getBoundingClientRect();
+    puntero.set(((clientX - caja.left) / caja.width) * 2 - 1, -((clientY - caja.top) / caja.height) * 2 + 1);
+    rayo.setFromCamera(puntero, camara);
+    return rayo.intersectObject(tecla, true).length > 0;
   }
 
   function capturar(): Promise<Blob> {
@@ -439,7 +470,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
   const ramaDe = (id: string) => objetos.get(id)?.colocacion?.anclaje.id;
 
-  return { actualizar, localizar, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
+  return { actualizar, localizar, tocaInterruptor, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
 }
 
 export type Motor = ReturnType<typeof crearMotor>;

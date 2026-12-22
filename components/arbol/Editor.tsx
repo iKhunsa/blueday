@@ -90,7 +90,7 @@ export default function Editor({ estado, cambiar, deshacer, puedeDeshacer }: Pro
               alTocarTrazo: (id) => setSeleccion({ coleccion: "trazos", id }),
               alMover: (pieza) =>
                 hacer([{ t: "poner", coleccion: esFoto(pieza) ? "fotos" : "items", valor: pieza }], golpecito),
-              alDibujar: (puntos, lado) => pincel && hacer([nuevoTrazo(pincel.clase, pincel.estilo, puntos, lado)]),
+              alDibujar: (puntos, lado, apoyos) => pincel && hacer([nuevoTrazo(pincel.clase, pincel.estilo, puntos, lado, apoyos)]),
             }}
           />
         </div>
@@ -106,6 +106,13 @@ export default function Editor({ estado, cambiar, deshacer, puedeDeshacer }: Pro
             className="boton-arbol"
           >
             Encender
+          </button>
+          <button
+            onClick={() => hacer([{ t: "config", cambios: { luz: estado.config.luz === false } }], golpecito)}
+            aria-pressed={estado.config.luz !== false}
+            className="boton-arbol"
+          >
+            💡 Luz de la sala
           </button>
           <button onClick={() => hacer(empezarDeNuevo(estado), golpecito)} className="boton-arbol">Empezar de nuevo</button>
           <button onClick={guardarFoto} className="boton-arbol">Guardar foto</button>

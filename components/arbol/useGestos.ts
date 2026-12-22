@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState, type PointerEvent as EventoPuntero } from "react";
-import { LIMITES, type Estado, type Pieza, type Punto } from "@/lib/arbol/estado";
-import { colgar, dentroDelArbol, dentroDelLienzo, escalaDe, puntoDeColgado } from "@/lib/arbol/geometria";
+import { LIMITES, type Apoyo, type Estado, type Pieza, type Punto } from "@/lib/arbol/estado";
+import { dentroDelArbol, dentroDelLienzo, escalaDe, puntoDeColgado } from "@/lib/arbol/geometria";
 import type { Motor } from "./motor/motor";
 
 export type Acciones = {
@@ -10,14 +10,14 @@ export type Acciones = {
   alTocarPieza: (pieza: Pieza) => void;
   alTocarTrazo: (id: string) => void;
   alMover: (pieza: Pieza) => void;
-  alDibujar: (puntos: Punto[], lado: number) => void;
+  alDibujar: (puntos: Punto[], lado: number, apoyos: Apoyo[]) => void;
 };
 
 type Gesto =
   | { modo: "tocar"; x: number; y: number; pieza: Pieza | null; trazo: string | null }
   | { modo: "girar"; x: number }
   | { modo: "mover"; x: number; y: number; pieza: Pieza; destino: Pieza | null }
-  | { modo: "dibujar"; puntos: Punto[]; lado: number };
+  | { modo: "dibujar"; puntos: Punto[]; apoyos: Apoyo[]; lado: number; x: number; y: number };
 
 const UMBRAL = 7;
 const RADIANES_POR_PIXEL = 0.01;
@@ -30,7 +30,7 @@ export function useGestos(estado: Estado, motor: Motor | null, dibujando: boolea
   const gesto = useRef<Gesto | null>(null);
   // Vista previa mientras dura el gesto; nada se guarda hasta soltar.
   const [arrastrada, setArrastrada] = useState<Pieza | null>(null);
-  const [borrador, setBorrador] = useState<{ puntos: Punto[]; a: number } | null>(null);
+  const [borrador, setBorrador] = useState<{ puntos: Punto[]; a: number; q: Apoyo[] } | null>(null);
 
   const limpiar = () => {
     gesto.current = null;
@@ -41,10 +41,13 @@ export function useGestos(estado: Estado, motor: Motor | null, dibujando: boolea
   const onPointerDown = (evento: EventoPuntero) => {
     if (evento.button !== 0 || !motor) return;
     evento.currentTarget.setPointerCapture(evento.pointerId);
-    const { punto, pieza: id, trazo, lado } = motor.localizar(evento.clientX, evento.clientY);
+    const { punto, pieza: id, trazo, lado, apoyo } = motor.localizar(evento.clientX, evento.clientY);
     const pieza = [...estado.items, ...estado.fotos].find((p) => p.id === id) ?? null;
     const { clientX: x, clientY: y } = evento;
-    if (dibujando) gesto.current = { modo: "dibujar", puntos: [dentroDelArbol(punto)], lado };
+    if (dibujando) {
+      // Puede empezar fuera del árbol: el primer apoyo será la primera rama que toque.
+      gesto.current = { modo: "dibujar", puntos: apoyo ? [dentroDelArbol(punto)] : [], apoyos: apoyo ? [apoyo] : [], lado, x, y };
+    }
     else if (pieza && editable) gesto.current = { modo: "mover", x, y, pieza, destino: null };
     else gesto.current = { modo: "tocar", x, y, pieza, trazo };
   };
@@ -63,13 +66,15 @@ export function useGestos(estado: Estado, motor: Motor | null, dibujando: boolea
       actual.x = clientX;
       return;
     }
-    const { punto, lado } = motor.localizar(clientX, clientY);
+    const { punto, lado, apoyo } = motor.localizar(clientX, clientY);
     if (actual.modo === "dibujar") {
-      const nuevo = dentroDelArbol(punto);
-      const [ux, uy] = actual.puntos[actual.puntos.length - 1];
-      if (Math.hypot(nuevo[0] - ux, nuevo[1] - uy) < 7 || actual.puntos.length >= LIMITES.puntos) return;
-      actual.puntos.push(nuevo);
-      setBorrador({ puntos: [...actual.puntos], a: actual.lado });
+      // Solo cuentan las ramas: en un hueco, la tira pasa de un apoyo al siguiente.
+      if (!apoyo || actual.apoyos.length >= LIMITES.puntos) return;
+      if (actual.apoyos.length && Math.hypot(clientX - actual.x, clientY - actual.y) < 6) return;
+      Object.assign(actual, { x: clientX, y: clientY });
+      actual.puntos.push(dentroDelArbol(punto));
+      actual.apoyos.push(apoyo);
+      setBorrador({ puntos: [...actual.puntos], a: actual.lado, q: [...actual.apoyos] });
       return;
     }
     if (!actual.destino && Math.hypot(clientX - actual.x, clientY - actual.y) < UMBRAL) return;
@@ -85,7 +90,8 @@ export function useGestos(estado: Estado, motor: Motor | null, dibujando: boolea
     limpiar();
     if (!actual || !motor) return;
     if (actual.modo === "dibujar") {
-      if (actual.puntos.length > 2) acciones.alDibujar(colgar(actual.puntos), actual.lado);
+      // Se guarda justo lo que mostraba la vista previa.
+      if (actual.apoyos.length > 1) acciones.alDibujar(actual.puntos, actual.lado, actual.apoyos);
     } else if (actual.modo === "mover") {
       // Se guarda la rama que mostraba la vista previa.
       if (actual.destino) acciones.alMover({ ...actual.destino, r: motor.ramaDe(actual.destino.id) });

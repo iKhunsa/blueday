@@ -1,5 +1,5 @@
 // Mobiliario y detalles de la sala. Cada mueble mira a +Z y se apoya en y = 0.
-import { Group, PointLight } from "three";
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight } from "three";
 import { banda, caja, capsula, cortar, curva, elipsoide, esfera, restar, toro, tubo, unir } from "@/lib/arbol/voxel/formas";
 import { ruido, voxelizar, type Parte, type Vec3 } from "@/lib/arbol/voxel/rejilla";
 import { geometria, malla } from "./malla";
@@ -145,30 +145,41 @@ export function chimenea(): { grupo: Group; animar: (t: number) => void } {
   };
 }
 
-/** Ventana al paisaje nevado, con profundidad y nieve en el alféizar. */
+/** Medidas del hueco que la ventana tapa en la pared. */
+export const HUECO = { ancho: 1.7, alto: 2.2 };
+
+/** Marco con profundidad y cristal: lo que se ve detrás está de verdad fuera. */
 export function ventana(): Group {
   const marco = liso("#be9974", { roughness: 0.6 });
   const nieve = liso("#e6eef7", { emissive: "#44546b", roughness: 0.6 });
-  const copos = Array.from({ length: 36 }, (_, i): [Medida, Medida] =>
-    [[0.028, 0.028, 0.01], [(ruido(i, 1, 1) - 0.5) * 1.6, (ruido(i, 2, 2) - 0.35) * 1.7, 0.045]]);
-  const pinos = [-0.55, -0.34, 0.42, 0.62].flatMap((x, i) =>
-    [0, 1, 2].map((n): [Medida, Medida] => [[0.24 - n * 0.07, 0.15, 0.01], [x, -0.62 + n * 0.13 + (i % 2) * 0.08, 0.043]]));
+  const cristal = bloque([HUECO.ancho, HUECO.alto, 0.01], [0, 0, 0.02],
+    new MeshStandardMaterial({ color: "#9fc0e8", roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.08, depthWrite: false }));
   return new Group().add(
-    bloque([1.7, 2.2, 0.06], [0, 0, 0], liso("#101f3d", { emissive: "#132850" })),
-    bloques([[[1.7, 0.42, 0.01], [0, -0.89, 0.04]], [[0.9, 0.16, 0.01], [-0.35, -0.63, 0.038]]], nieve),
-    bloques(pinos, liso("#0d2a26", { emissive: "#081a18" })),
-    bloques(copos, plano("#dfeaf6")),
-    bloque([0.26, 0.26, 0.02], [0.45, 0.68, 0.042], plano("#f4ecc8", 1.3)),
+    cristal,
     bloques([
-      [[1.95, 0.15, 0.24], [0, 1.16, 0.08]], [[2.05, 0.16, 0.34], [0, -1.17, 0.13]],
-      [[0.15, 2.45, 0.24], [-0.92, 0, 0.08]], [[0.15, 2.45, 0.24], [0.92, 0, 0.08]],
-      [[1.75, 0.06, 0.12], [0, 0.02, 0.09]], [[0.06, 2.2, 0.12], [0, 0, 0.09]],
+      [[1.95, 0.15, 0.34], [0, 1.16, 0]], [[2.05, 0.16, 0.44], [0, -1.17, 0.05]],
+      [[0.15, 2.45, 0.34], [-0.92, 0, 0]], [[0.15, 2.45, 0.34], [0.92, 0, 0]],
+      [[1.75, 0.06, 0.12], [0, 0.02, 0.03]], [[0.06, 2.2, 0.12], [0, 0, 0.03]],
       [[2.2, 0.1, 0.2], [0, 1.34, 0.08]],
     ], marco),
-    bloques([[[1.9, 0.07, 0.22], [0, -1.06, 0.18]], [[0.6, 0.06, 0.2], [-0.55, -1.01, 0.18]]], nieve),
+    bloques([[[1.9, 0.07, 0.22], [0, -1.06, 0.16]], [[0.6, 0.06, 0.2], [-0.55, -1.01, 0.16]], [[1.9, 0.09, 0.3], [0, -1.08, -0.2]]], nieve),
     bloques([-1.2, -1.05, 1.05, 1.2].map((x, i): [Medida, Medida] => [[0.19, 2.85, 0.14 + (i % 2) * 0.07], [x, -0.12, 0.24]]), liso("#7d2029", { roughness: 0.95 })),
     bloque([2.9, 0.09, 0.09], [0, 1.44, 0.26], liso("#c6a15b", { metalness: 0.7, roughness: 0.35 })),
   );
+}
+
+/** Placa con tecla; `pulsar` la inclina. El volumen invisible hace fácil acertarle. */
+export function interruptor(): { grupo: Group; pulsar: (encendida: boolean) => void } {
+  const tecla = bloque([0.09, 0.15, 0.05], [0, 0, 0.05], liso("#f2ead8", { roughness: 0.35 }));
+  const agarre = new Mesh(new BoxGeometry(0.6, 0.7, 0.3), new MeshBasicMaterial({ visible: false }));
+  const grupo = new Group().add(
+    bloque([0.22, 0.32, 0.03], [0, 0, 0.015], liso("#c6a15b", { metalness: 0.7, roughness: 0.3 })),
+    tecla,
+    bloque([0.025, 0.025, 0.012], [0, -0.12, 0.036], plano("#7dffa8", 1.4)),
+    agarre,
+  );
+  grupo.name = "interruptor";
+  return { grupo, pulsar: (encendida) => void (tecla.rotation.x = encendida ? -0.3 : 0.3) };
 }
 
 export function puerta(): Group {

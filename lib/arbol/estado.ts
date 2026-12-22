@@ -29,9 +29,11 @@ export const ESCENAS = ["sala", "noche"] as const;
 export const LIMITES = { items: 300, trazos: 60, fotos: 40, puntos: 400, texto: 80, operaciones: 500 } as const;
 
 export type Punto = [number, number];
+/** Punto sobre una rama: lado en grados, altura en el lienzo y cuánto queda bajo el contorno. */
+export type Apoyo = [number, number, number];
 export type Item = { id: string; tipo: string; x: number; y: number; giro?: number; a?: number; r?: string };
 /** `a` es el lado del árbol, en grados alrededor del tronco (0 = frente). */
-export type Trazo = { id: string; clase: "guirnalda" | "luz"; estilo: string; puntos: Punto[]; a?: number };
+export type Trazo = { id: string; clase: "guirnalda" | "luz"; estilo: string; puntos: Punto[]; a?: number; q?: Apoyo[] };
 export type Foto = { id: string; fotoId: string; texto: string; x: number; y: number; giro: number; a?: number; r?: string };
 
 export type Config = {
@@ -41,6 +43,8 @@ export type Config = {
   punta: (typeof PUNTAS)[number] | null;
   escena: (typeof ESCENAS)[number];
   encendido: boolean;
+  /** Luz del techo de la sala. */
+  luz: boolean;
 };
 
 export type Colecciones = { items: Item[]; trazos: Trazo[]; fotos: Foto[] };
@@ -61,6 +65,7 @@ export const CONFIG_INICIAL: Config = {
   punta: null,
   escena: "sala",
   encendido: false,
+  luz: true,
 };
 
 export const estadoVacio = (): Estado => ({ config: { ...CONFIG_INICIAL }, items: [], trazos: [], fotos: [] });
@@ -134,7 +139,11 @@ function validarValor(coleccion: Coleccion, v: unknown): Item | Trazo | Foto | n
   if (!Array.isArray(puntos) || puntos.length < 2 || puntos.length > LIMITES.puntos) return null;
   const validos = puntos.every((p) => Array.isArray(p) && p.length === 2 && esNumero(p[0]) && esNumero(p[1]));
   if (!validos) return null;
-  return { id, clase, estilo, puntos: puntos as Punto[], ...lado };
+  const q = v.q;
+  const apoyado =
+    Array.isArray(q) && q.length >= 2 && q.length <= LIMITES.puntos &&
+    q.every((p) => Array.isArray(p) && p.length === 3 && p.every(esNumero));
+  return { id, clase, estilo, puntos: puntos as Punto[], ...lado, ...(apoyado ? { q: q as Apoyo[] } : {}) };
 }
 
 const VALORES_CONFIG: { [K in keyof Config]: (v: unknown) => boolean } = {
@@ -144,6 +153,7 @@ const VALORES_CONFIG: { [K in keyof Config]: (v: unknown) => boolean } = {
   punta: (v) => v === null || esUno(PUNTAS, v),
   escena: (v) => esUno(ESCENAS, v),
   encendido: (v) => typeof v === "boolean",
+  luz: (v) => typeof v === "boolean",
 };
 
 export function validarOperacion(op: unknown): Operacion | null {

@@ -52,7 +52,11 @@ export default function PaginaArbol() {
           <Entrada alEntrar={arbol.sincronizar} />
         ) : !listo ? null : recorriendo ? (
           // El editor se desmonta mientras tanto: un solo lienzo 3D a la vez.
-          <Recorrido estado={estado} alSalir={() => setRecorriendo(false)} />
+          <Recorrido
+            estado={estado}
+            alSalir={() => setRecorriendo(false)}
+            alPulsarLuz={() => arbol.cambiar([{ t: "config", cambios: { luz: estado.config.luz === false } }])}
+          />
         ) : escritorio ? (
           <Editor {...arbol} />
         ) : (

@@ -1,9 +1,10 @@
 // Trayectorias 3D de guirnaldas y luces: curva sobre el follaje real, medida
 // por longitud de arco, sin torsiones ni saltos entre niveles.
 import { CatmullRomCurve3, Vector3 } from "three";
-import type { Config, Punto } from "./estado.ts";
-import { repartir } from "./geometria.ts";
-import { radianes, sobreElArbol } from "./superficie.ts";
+import type { Apoyo, Config, Punto, Trazo } from "./estado.ts";
+import { ocupado } from "./anclajes.ts";
+import { aArbol, aPantalla, escalaDe, repartir } from "./geometria.ts";
+import { mundoY, radianes, sobreElArbol } from "./superficie.ts";
 import { follaje } from "./voxel/follaje.ts";
 
 type Arbol = Pick<Config, "forma" | "tamano">;
@@ -51,6 +52,47 @@ export function trayectoria(puntos: Punto[], lado: number, config: Arbol, separa
   }
   // El suavizado puede volver a hundir algún punto: se corrige al final.
   return finos.map((p) => fuera(p, config, separar * 0.6));
+}
+
+/** Un punto del follaje (mundo, árbol sin girar) como apoyo que se puede guardar. */
+export function apoyoDe([x, y, z]: [number, number, number], config: Arbol): Apoyo {
+  const angulo = Math.atan2(x, z);
+  const lienzo = aArbol([300, 650 - y * 100], escalaDe(config))[1];
+  const fondo = follaje(config).radio(y, angulo) - Math.hypot(x, z);
+  const redondo = (n: number) => Math.round(n * 1000) / 1000;
+  return [redondo((angulo * 180) / Math.PI), redondo(lienzo), redondo(fondo)];
+}
+
+/**
+ * La tira dibujada a mano: pasa por donde se dibujó, sin festones añadidos.
+ * Solo se suaviza la profundidad y se saca lo que quede dentro de una rama.
+ */
+export function sobreApoyos(apoyos: Apoyo[], config: Arbol, separar: number): Vector3[] {
+  const f = follaje(config);
+  const escala = escalaDe(config);
+  const control = apoyos.map(([grados, lienzo], i) => {
+    const vecinos = apoyos.slice(Math.max(0, i - 2), i + 3);
+    const fondo = vecinos.reduce((s, p) => s + p[2], 0) / vecinos.length;
+    const angulo = radianes(grados);
+    const y = mundoY(aPantalla([300, lienzo], escala)[1]);
+    const r = Math.max(0.05, f.radio(y, angulo) - fondo) + separar;
+    return new Vector3(Math.sin(angulo) * r, y, Math.cos(angulo) * r);
+  });
+  if (control.length < 2) return control;
+  const curva = new CatmullRomCurve3(control, false, "centripetal");
+  return curva.getSpacedPoints(Math.max(8, Math.ceil(curva.getLength() / 0.012))).map((p) => {
+    for (let paso = 0; paso < 14 && ocupado(f, p.x, p.y, p.z); paso++) {
+      const r = Math.hypot(p.x, p.z) || 1;
+      p.x *= (r + 0.02) / r;
+      p.z *= (r + 0.02) / r;
+    }
+    return p;
+  });
+}
+
+/** La línea de una tira guardada: a mano (por sus apoyos) o envuelta (por el contorno). */
+export function lineaDe(trazo: Omit<Trazo, "id">, config: Arbol, separar: number, caida: number): Vector3[] {
+  return trazo.q ? sobreApoyos(trazo.q, config, separar) : trayectoria(trazo.puntos, trazo.a ?? 0, config, separar, caida);
 }
 
 export const longitud = (linea: Vector3[]) => linea.reduce((s, p, i) => (i ? s + p.distanceTo(linea[i - 1]) : 0), 0);

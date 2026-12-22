@@ -21,7 +21,9 @@ const BOTONES: [Paso, string, string, string][] = [
 ];
 const TOQUE = 6;
 
-export default function Recorrido({ estado, alSalir }: { estado: Estado; alSalir: () => void }) {
+type Props = { estado: Estado; alSalir: () => void; alPulsarLuz: () => void };
+
+export default function Recorrido({ estado, alSalir, alPulsarLuz }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
   const [caminante] = useState(crearCaminante);
@@ -93,6 +95,7 @@ export default function Recorrido({ estado, alSalir }: { estado: Estado; alSalir
     const fue = arrastre.current;
     arrastre.current = null;
     if (!fue || fue.recorrido > TOQUE) return;
+    if (motor?.tocaInterruptor(e.clientX, e.clientY)) return alPulsarLuz();
     const id = motor?.localizar(e.clientX, e.clientY).pieza;
     if (estado.fotos.some((f) => f.id === id)) setFotoAbierta(id!);
   };
@@ -105,6 +108,10 @@ export default function Recorrido({ estado, alSalir }: { estado: Estado; alSalir
 
       <button onClick={() => dialogo.current?.close()} className="boton-arbol absolute left-4 top-[calc(env(safe-area-inset-top)+1rem)]">
         ← Salir
+      </button>
+      <button onClick={alPulsarLuz} aria-pressed={estado.config.luz !== false}
+        className="boton-arbol absolute bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-4">
+        💡 Luz
       </button>
       <details className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] max-w-56 text-right text-xs">
         <summary className="boton-arbol list-none">Controles</summary>

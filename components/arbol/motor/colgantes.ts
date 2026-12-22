@@ -9,7 +9,7 @@ import { enSuelo } from "@/lib/arbol/geometria";
 import { urlFoto } from "@/lib/arbol/imagen";
 import type { Colocacion } from "@/lib/arbol/colocacion";
 import { mundoX, radianes } from "@/lib/arbol/superficie";
-import { repartirEnLinea, trayectoria, type Puesto } from "@/lib/arbol/trayectorias";
+import { lineaDe, repartirEnLinea, type Puesto } from "@/lib/arbol/trayectorias";
 import { follaje } from "@/lib/arbol/voxel/follaje";
 import { GUIRNALDA_MODELOS } from "@/lib/arbol/voxel/guirnaldas";
 import { ESTILOS_LUZ, modeloDe, tallaDe } from "@/lib/arbol/voxel/modelos";
@@ -193,11 +193,14 @@ function matriz({ pos, tangente, fuera }: Puesto, giro: number): Matrix4 {
   return m.setPosition(pos);
 }
 
-function guirnalda({ estilo, puntos, a = 0 }: Omit<Trazo, "id">, config: Config): Objeto {
+function guirnalda(trazo: Omit<Trazo, "id">, config: Config): Objeto {
+  const { estilo } = trazo;
   const modelo = GUIRNALDA_MODELOS[estilo];
   const n = modelo.eslabones.length;
   const grosor = modelo.eslabones[0].largo;
-  const linea = trayectoria(puntos, a, config, Math.min(0.06, grosor) + 0.02, modelo.caida);
+  // A mano va pegada a las ramas donde se dibujó; al envolver, algo más separada.
+  const separar = trazo.q ? Math.min(0.035, grosor) : Math.min(0.06, grosor) + 0.02;
+  const linea = lineaDe(trazo, config, separar, modelo.caida);
   const puestos = repartirEnLinea(linea, (i) =>
     (modelo.eslabones[i % n].largo + modelo.eslabones[(i + 1) % n].largo) / 2 + modelo.hueco);
   const grupo = new Group();
@@ -216,9 +219,10 @@ const CASQUILLO_MATERIAL = new MeshStandardMaterial({ color: "#1d3a28", roughnes
 /** Separación entre bombillas a lo largo del cable. */
 const ENTRE_LUCES = 0.17;
 
-function luces({ estilo, puntos, a = 0 }: Omit<Trazo, "id">, config: Config, encendido: boolean): Objeto {
+function luces(trazo: Omit<Trazo, "id">, config: Config, encendido: boolean): Objeto {
+  const { estilo } = trazo;
   const { colores } = ESTILOS_LUZ[estilo];
-  const linea = trayectoria(puntos, a, config, 0.035, 0.07);
+  const linea = lineaDe(trazo, config, 0.035, 0.07);
   const puestos = repartirEnLinea(linea, () => ENTRE_LUCES);
   const grupo = new Group().add(cordel("#163222", 0.003, linea));
   const abajo = (p: Puesto, d: number) =>

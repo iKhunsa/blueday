@@ -5,7 +5,7 @@ import { andar, mirar, RADIO_CUERPO, type Paso, type Zona } from "./caminar.ts";
 import { envolverArbol, sorprender } from "./acciones.ts";
 import { aplicarTodas, estadoVacio, FORMAS, TAMANOS, validarOperacion, type Trazo } from "./estado.ts";
 import { sobreElArbol } from "./superficie.ts";
-import { repartirEnLinea, trayectoria } from "./trayectorias.ts";
+import { apoyoDe, repartirEnLinea, sobreApoyos, trayectoria } from "./trayectorias.ts";
 import { follaje } from "./voxel/follaje.ts";
 import { GUIRNALDA_MODELOS } from "./voxel/guirnaldas.ts";
 import { componentes, clave } from "./voxel/rejilla.ts";
@@ -97,4 +97,25 @@ test("no se atraviesan los muebles ni el árbol", () => {
   p = { x: 0, z: 6, rumbo: 0, cabeceo: 0 };
   for (let i = 0; i < 200; i++) p = andar(p, new Set<Paso>(["adelante"]), 0.05, zona, 1.5);
   assert.ok(Math.hypot(p.x, p.z) >= 1.5 + RADIO_CUERPO - 1e-9, "dentro del árbol");
+});
+
+test("una tira dibujada a mano pasa por donde se dibujó y sobrevive al guardado", () => {
+  const { radio } = follaje(CLASICO);
+  // Un trazo en diagonal y con un quiebro, sobre la superficie.
+  const dibujados = Array.from({ length: 14 }, (_, i): [number, number, number] => {
+    const angulo = -0.8 + i * 0.12;
+    const y = 2 + i * 0.07 + (i === 7 ? 0.25 : 0);
+    const r = radio(y, angulo) - 0.05;
+    return [Math.sin(angulo) * r, y, Math.cos(angulo) * r];
+  });
+  const q = dibujados.map((p) => apoyoDe(p, CLASICO));
+  const linea = sobreApoyos(q, CLASICO, 0.02);
+  for (const [x, y, z] of dibujados) {
+    // Mismo lado y misma altura; solo puede salir hacia fuera.
+    const cerca = Math.min(...linea.map((p) => Math.hypot(p.y - y, (Math.atan2(p.x, p.z) - Math.atan2(x, z)) * Math.hypot(x, z))));
+    assert.ok(cerca < 0.06, `se desvía ${cerca}`);
+  }
+  const op = { t: "poner", coleccion: "trazos", valor: { id: "m", clase: "guirnalda", estilo: "perlas", puntos: [[300, 300], [320, 320]], q } };
+  assert.deepEqual((validarOperacion(op) as { valor: Trazo }).valor.q, q);
+  assert.deepEqual(sobreApoyos(q, CLASICO, 0.02), linea);
 });
