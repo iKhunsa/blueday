@@ -32,4 +32,3 @@ Convertidos a MP3. El resto de efectos se generan en el navegador.
 | musica/adornen-los-salones.mp3 | Deck the Halls B, Kevin MacLeod (incompetech.com), CC BY 4.0 |
 | musica/angeles-cantando.mp3 | Angels We Have Heard, Kevin MacLeod (incompetech.com), CC BY 4.0 |
 | musica/ritmo-navideno.mp3 | Christmas Rap, Kevin MacLeod (incompetech.com), CC BY 4.0 |
-| sonidos/pasito.mp3 | recorte corto de cascabeles.mp3 (freesound.org/s/453202, CC0) |

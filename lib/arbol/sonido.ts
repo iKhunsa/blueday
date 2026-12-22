@@ -267,10 +267,9 @@ export const soplo = () => ruidoSeco(700, 0.25, 0.07, 0, "bandpass");
 /** La música del baile de los duendes. */
 export const musicaDuendes = () => void grabacion("duendes-baile", 0.5);
 
-/** El pasito de un duende: golpecito de suela y su cascabel; `tono` distingue a cada uno. */
+/** El pasito de un duende: un golpecito de suela; `tono` distingue a cada uno. */
 export function pasoDuende(tono = 1) {
   ruidoSeco(900 * tono, 0.06, 0.09, 0, "bandpass");
-  grabacion("pasito", 0.22, 0, tono);
 }
 
 /** Las pisadas del bribón: pies grandes y blandos sobre la madera. */
