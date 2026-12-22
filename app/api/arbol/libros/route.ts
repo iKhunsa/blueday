@@ -1,7 +1,7 @@
 import { tieneSesion } from "@/lib/arbol/acceso";
-import { ULTIMO_DIA, sinMarcas, type Dia } from "@/lib/arbol/libros";
+import { ULTIMO_DIA, sinMarcas, velar, type Dia } from "@/lib/arbol/libros";
 import { FECHA_INICIO } from "@/lib/config";
-import { getFrases } from "@/lib/frases";
+import { getFechaHoy, getFrases } from "@/lib/frases";
 
 /** Las frases diarias hasta Navidad, de la más antigua a la última. */
 export async function GET() {
@@ -11,5 +11,5 @@ export async function GET() {
     .filter((f) => f.fecha >= FECHA_INICIO && f.fecha <= ULTIMO_DIA)
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
     .map(({ fecha, fechaLarga, texto, videoId }) => ({ fecha, fechaLarga, texto: sinMarcas(texto), videoId }));
-  return Response.json(dias);
+  return Response.json(velar(dias, getFechaHoy()));
 }
