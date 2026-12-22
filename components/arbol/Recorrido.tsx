@@ -181,7 +181,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     const ajustar = window.setInterval(() => {
       const { x, z } = caminante.asiento ?? caminante.postura;
       const cerca = Math.max(...donde.map(([vx, vz], i) => (abiertas & (1 << i) ? porDistancia(Math.hypot(x - vx, z - vz)) : 0)));
-      viento.volumen(0.05 + 0.2 * cerca);
+      viento.volumen(0.0375 + 0.15 * cerca);
     }, 200);
     return () => {
       window.clearInterval(ajustar);
