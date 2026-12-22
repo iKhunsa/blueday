@@ -235,11 +235,15 @@ function sala(): Escenario3D {
   const soldado = cascanueces();
   const colgador = perchero();
   const taller = tocon();
-  // El muñeco del sofá, del tamaño de un cojín.
-  const muneco = ladron().grupo;
-  muneco.scale.setScalar(0.17);
-  muneco.position.set(-5.4, 0.97, 5);
-  muneco.rotation.y = Math.PI / 2 - 0.25;
+  // El muñeco, del tamaño de un cojín, recostado en la esquina del sofá de enfrente.
+  const peluche = ladron(false);
+  peluche.sentar();
+  const muneco = peluche.grupo;
+  const TALLA = 0.34;
+  muneco.scale.setScalar(TALLA);
+  muneco.position.set(-2.75, 1.09 - peluche.cadera * TALLA, 9.74);
+  // Mira a la sala, echado hacia atrás y un poco ladeado.
+  muneco.rotation.set(-0.3, Math.PI + 0.35, 0.13, "YXZ");
   muneco.userData.accion = "muneco";
   const carro = trineoMagico();
   carro.grupo.position.set(-12.5, -0.12, -0.8);

@@ -269,5 +269,6 @@ export const musicaDuendes = () => void grabacion("duendes-baile", 0.5);
 /** Cada duende tiene su risa. */
 export const risaDuende = (i: number) => void grabacion(`duende${i + 1}`, 0.55);
 
-/** La risa del ladrón de regalos. */
-export const risaLadron = () => void grabacion("ladron", 0.6);
+/** Las risitas del bribón: tiernas, para que nadie se asuste. */
+export const risaLadron = () => void grabacion("ladron", 0.4);
+export const risitaLadron = () => void grabacion("ladron2", 0.35);

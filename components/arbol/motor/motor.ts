@@ -1562,7 +1562,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     const cargado = presa ? cajaRegalo(presa.tipo) : null;
     if (cargado) {
       cargado.grupo.scale.setScalar(2);
-      cargado.grupo.position.set(0, 1.85, 1.15);
+      cargado.grupo.position.set(0, 2.25, 1.05);
       cargado.grupo.visible = false;
       bicho!.grupo.add(cargado.grupo);
     }
@@ -1573,7 +1573,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     ];
     // En qué segundo está en cada punto de la ruta.
     const horas = [3.4, 4.6, 6, 8.2, 9.4, 10.6];
-    const ojo = new Vector3(-3.5, 3, 5.6);
+    const ojo = new Vector3(-3.3, 3.1, 7.2);
     const centro = desde.clone().setY(desde.y + 0.25);
     const mira = new Vector3();
     let cogido = false;
@@ -1583,13 +1583,13 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         camara.updateMatrixWorld();
         // El muñeco sube a las manos y, al oír ruido, se queda de nuevo en el sofá.
         const sube = suavizar((t - 0.8) / 0.9) * suavizar((3.3 - t) / 0.7);
-        const enMano_ = camara.localToWorld(new Vector3(0, -0.22, -0.8));
+        const enMano_ = camara.localToWorld(new Vector3(0, -0.26, -0.85));
         muneco.position.lerpVectors(desde, enMano_, sube);
         muneco.quaternion.slerpQuaternions(giro, camara.quaternion, sube);
         muneco.updateMatrixWorld(true);
         const cerca = suavizar((t - 0.2) / 0.6) * suavizar((3.5 - t) / 0.5);
         const derecha = new Vector3(1, 0, 0).applyQuaternion(camara.quaternion);
-        const panza = muneco.localToWorld(new Vector3(0, 1.4, 0));
+        const panza = muneco.localToWorld(new Vector3(0, 0.75, 0));
         manoJugador!.mover(panza.clone().addScaledVector(derecha, 0.16), cerca, false, { agarre: 0.55, volteo: 1.3 });
         manoIzquierda!.mover(panza.addScaledVector(derecha, -0.16), cerca, false, { agarre: 0.55, volteo: 1.3 });
 
@@ -1612,7 +1612,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
           presa.o.visible = false;
           cargado!.grupo.visible = true;
         }
-        if (cargado) cargado.grupo.position.y = 1.85 - agacha * 0.9;
+        if (cargado) cargado.grupo.position.y = 2.25 - agacha * 1.1;
         // La vista pasa del muñeco a lo que se mueve tras el árbol, y lo sigue.
         mira.copy(g.position).setY(1.7);
         centro.copy(desde).setY(desde.y + 0.25).lerp(mira, suavizar((t - 2.6) / 0.6));

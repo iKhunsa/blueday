@@ -1,65 +1,120 @@
-// El gruñón: un bicho peludo y malhumorado que roba regalos. El mismo modelo,
-// en pequeño, es el muñeco del sofá. Mira a +Z y se apoya en y = 0.
+// El bribón de los regalos: un bicho verde, peludo y enfurruñado, pero tierno.
+// En versión chiquita es el muñeco del sofá; en grande, el que se asoma tras el
+// árbol. Mira a +Z y se apoya en y = 0.
 import { Group } from "three";
-import { capsula, elipsoide, esfera, toro, tubo } from "@/lib/arbol/voxel/formas";
+import { caja, capsula, elipsoide, esfera, toro, unir } from "@/lib/arbol/voxel/formas";
 import { ruido, voxelizar, type Parte, type Vec3 } from "@/lib/arbol/voxel/rejilla";
 import { geometria, malla } from "./malla";
 
-const pelo = (x: number, y: number, z: number) => {
-  const n = ruido(Math.round(x * 16), Math.round(y * 16), Math.round(z * 16));
-  return n > 0.7 ? "#4f7f9a" : n > 0.35 ? "#3c6782" : "#2f546d";
-};
-const PANZA = "#a8c4cf", CUERNO = "#d9c7a0", OJO = "#ffd23f";
-const voxel = (partes: Parte[], sombra = false) => malla(geometria(voxelizar(0.045, partes)), sombra);
+const VERDES = ["#8f9f46", "#a3b356", "#7d8d3c"];
+const CREMA = "#f1dfb6", OLIVA = "#4f5f2c", BUFANDA = "#34492f", SHORT = "#7a4a2b", ORO = "#d8ae4f";
+const pelaje = (x: number, y: number, z: number) => VERDES[Math.floor(ruido(Math.round(x * 12), Math.round(y * 12), Math.round(z * 12)) * 2.99)];
+const punto = (x: number, y: number, z: number) => (ruido(Math.round(x * 22), Math.round(y * 22), Math.round(z * 22)) > 0.55 ? "#41593a" : BUFANDA);
 
-export function ladron() {
+/** Mechones que caen sobre un elipsoide, dejando libre lo que `salvo` diga. */
+function mechones(c: Vec3, r: Vec3, n: number, grueso: number, salvo: (x: number, y: number, z: number) => boolean = () => false): Parte[] {
+  return Array.from({ length: n }, (_, i): Parte[] => {
+    // Reparto en espiral: sin claros ni grumos.
+    const h = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, s = Math.sqrt(1 - h * h);
+    const [x, y, z] = [Math.cos(a) * s, h, Math.sin(a) * s];
+    if (salvo(x, y, z)) return [];
+    const desde: Vec3 = [c[0] + x * r[0] * 0.92, c[1] + y * r[1] * 0.92, c[2] + z * r[2] * 0.92];
+    const punta: Vec3 = [desde[0] + x * grueso * 1.4, desde[1] + y * grueso - grueso * 1.5, desde[2] + z * grueso * 1.4];
+    return [{ f: capsula(desde, punta, grueso, grueso * 0.45), c: VERDES[i % 3], m: "tela" }];
+  }).flat();
+}
+
+/** `alto`: el de verdad, de piernas largas; si no, el muñeco cabezón. */
+export function ladron(alto = true) {
+  const pierna = alto ? 1.5 : 0.42, torso = alto ? 0.95 : 0.52, cabeza = alto ? 0.5 : 0.56;
+  const brazo = alto ? 1.15 : 0.42, ancho = alto ? 0.34 : 0.36;
+  const hombro = pierna + torso * 0.82, centro = pierna + torso * 0.5;
+  const cy = pierna + torso + cabeza * 0.78;
+  const lado = alto ? 0.042 : 0.032;
+  const voxel = (partes: Parte[]) => malla(geometria(voxelizar(lado, partes)), false);
   const miembro = (x: number, y: number, partes: Parte[]) => {
     const g = new Group().add(voxel(partes));
     g.position.set(x, y, 0);
     return g;
   };
-  const piernas = [-0.3, 0.3].map((x) => miembro(x, 1.1, [
-    { f: capsula([0, 0, 0], [0, -0.85, 0], 0.2, 0.14), c: pelo },
-    { f: elipsoide([0, -0.98, 0.14], [0.2, 0.12, 0.32]), c: pelo },
+  const grueso = alto ? 0.07 : 0.055;
+
+  const piernas = [-1, 1].map((s) => miembro(s * 0.19, pierna, [
+    { f: capsula([0, 0, 0], [0, -pierna + 0.14, 0], 0.13, alto ? 0.15 : 0.13), c: pelaje, m: "tela" },
+    ...mechones([0, -pierna * 0.62, 0], [0.14, pierna * 0.36, 0.14], alto ? 46 : 14, grueso * 0.8),
+    { f: elipsoide([0, -pierna + 0.08, 0.07], [0.17, 0.09, 0.2]), c: pelaje, m: "tela" },
+    ...[-0.085, 0, 0.085].map((d): Parte => ({ f: caja([d, -pierna + 0.055, 0.26], [0.036, 0.055, 0.05], 0.015), c: CREMA })),
   ]));
-  const brazos = [-1, 1].map((s) => miembro(s * 0.55, 2.15, [
-    { f: capsula([0, 0, 0], [s * 0.3, -0.95, 0.05], 0.17, 0.12), c: pelo },
-    ...[-0.09, 0, 0.09].map((d): Parte => ({ f: capsula([s * 0.31 + d, -1.02, 0.08], [s * 0.33 + d * 1.5, -1.24, 0.16], 0.045), c: "#2f546d" })),
+  const brazos = [-1, 1].map((s) => miembro(s * (ancho + 0.04), hombro, [
+    { f: capsula([0, 0, 0], [s * 0.14, -brazo, 0.02], 0.12, 0.13), c: pelaje, m: "tela" },
+    ...mechones([s * 0.07, -brazo * 0.5, 0], [0.14, brazo * 0.55, 0.14], alto ? 40 : 16, grueso * 0.8),
+    { f: esfera([s * 0.15, -brazo - 0.11, 0.03], 0.1), c: CREMA },
   ]));
+
   const cuerpo = voxel([
-    { f: elipsoide([0, 1.6, 0], [0.62, 0.78, 0.5]), c: pelo },
-    { f: elipsoide([0, 1.48, 0.28], [0.38, 0.5, 0.28]), c: PANZA },
-    // Bufanda a rayas.
-    ...Array.from({ length: 14 }, (_, i): Parte => {
-      const a = (i / 14) * Math.PI * 2;
-      return { f: esfera([Math.cos(a) * 0.42, 2.22, Math.sin(a) * 0.36], 0.11), c: i % 2 ? "#f2ead8" : "#b3232b", m: "tela" };
-    }),
-    { f: capsula([0.28, 2.18, 0.34], [0.4, 1.6, 0.5], 0.1), c: "#b3232b", m: "tela" },
-    { f: elipsoide([0, 2.68, 0.05], [0.46, 0.42, 0.42]), c: pelo },
-    // Narizota, sonrisa torcida y cejas enfadadas.
-    { f: tubo([[0, 2.66, 0.4], [0, 2.56, 0.72]], (t) => 0.1 + t * 0.05), c: "#6a9ab0" },
-    { f: tubo([[-0.24, 2.44, 0.38], [0, 2.36, 0.44], [0.26, 2.5, 0.36]], 0.035), c: "#1c2a33" },
-    ...[-1, 1].flatMap((s): Parte[] => [
-      { f: esfera([s * 0.17, 2.8, 0.38], 0.09), c: OJO, m: "luz" },
-      { f: esfera([s * 0.16, 2.79, 0.46], 0.04), c: "#24180f" },
-      { f: capsula([s * 0.05, 2.89, 0.46], [s * 0.31, 3.0, 0.38], 0.04), c: "#1c3240" },
-      { f: tubo([[s * 0.26, 3.0, 0], [s * 0.42, 3.28, -0.02], [s * 0.36, 3.5, 0.05]] as Vec3[], (t) => 0.1 * (1 - t) + 0.02), c: CUERNO },
-      { f: elipsoide([s * 0.5, 2.7, -0.02], [0.14, 0.09, 0.06]), c: pelo },
-    ]),
-    { f: toro([0, 0.98, 0], 0.28, 0.14, "y"), c: pelo },
+    { f: elipsoide([0, centro, 0], [ancho, torso * 0.58, ancho * 0.75]), c: pelaje, m: "tela" },
+    ...mechones([0, centro, 0], [ancho, torso * 0.55, ancho * 0.75], alto ? 70 : 50, grueso, (x, _y, z) => z > 0.55 && Math.abs(x) < 0.55),
+    { f: elipsoide([0, centro + torso * 0.1, ancho * 0.6], [ancho * 0.45, torso * 0.36, ancho * 0.28]), c: CREMA },
+    // Shorts con su cinturón.
+    { f: caja([0, pierna + 0.06, 0], [ancho * 0.92, alto ? 0.22 : 0.13, ancho * 0.78], 0.08), c: SHORT, m: "tela" },
+    { f: caja([0, pierna + (alto ? 0.27 : 0.18), 0], [ancho * 0.94, 0.035, ancho * 0.8], 0.02), c: "#4f2f1b" },
+    { f: caja([0, pierna + (alto ? 0.27 : 0.18), ancho * 0.8], [0.055, 0.045, 0.03]), c: ORO, m: "metal" },
+    ...[-1, 1].map((s): Parte => ({ f: caja([s * ancho * 0.86, pierna + 0.04, ancho * 0.45], [0.08, alto ? 0.1 : 0.06, 0.08], 0.02), c: "#8b5833", m: "tela" })),
+    // Bufanda tejida, con su caída.
+    { f: unir(toro([0, pierna + torso * 0.98, 0.02], ancho * 0.78, 0.11, "y"), toro([0, pierna + torso * 0.86, 0.04], ancho * 0.74, 0.09, "y")), c: punto, m: "tela" },
+    { f: caja([ancho * 0.45, pierna + torso * 0.55, ancho * 0.86], [0.11, torso * 0.32, 0.055], 0.03), c: punto, m: "tela" },
+    ...[-0.07, 0, 0.07].map((d): Parte => ({ f: caja([ancho * 0.45 + d, pierna + torso * 0.18, ancho * 0.86], [0.02, 0.06, 0.035]), c: BUFANDA, m: "tela" })),
   ]);
-  const alto = new Group().add(cuerpo, ...brazos);
-  const grupo = new Group().add(alto, ...piernas);
+
+  const r = cabeza;
+  const rostro = voxel([
+    { f: elipsoide([0, cy, 0], [r, r * 0.86, r * 0.82]), c: pelaje, m: "tela" },
+    // La melena deja la cara despejada.
+    ...mechones([0, cy + r * 0.05, 0], [r, r * 0.86, r * 0.82], alto ? 130 : 150, grueso, (x, y, z) => z > 0.45 && y < 0.42 && Math.abs(x) < 0.78),
+    // Flequillo alborotado.
+    ...[-0.55, -0.2, 0.15, 0.5].map((x, i): Parte => ({
+      f: capsula([x * r, cy + r * 0.72, r * 0.5], [(x + 0.22) * r, cy + r * (0.4 - (i % 2) * 0.08), r * 0.86], grueso * 1.2, grueso * 0.4),
+      c: VERDES[(i + 1) % 3], m: "tela",
+    })),
+    { f: capsula([0, cy + r * 0.8, 0], [r * 0.25, cy + r * 1.22, r * 0.12], grueso * 1.3, grueso * 0.3), c: VERDES[1], m: "tela" },
+    // Carita.
+    { f: elipsoide([0, cy - r * 0.2, r * 0.6], [r * 0.64, r * 0.48, r * 0.27]), c: CREMA },
+    ...[-1, 1].flatMap((s): Parte[] => [
+      // Orejitas.
+      { f: capsula([s * r * 0.82, cy + r * 0.38, 0], [s * r * 1.16, cy + r * 0.74, -0.02], r * 0.19, r * 0.05), c: pelaje, m: "tela" },
+      { f: capsula([s * r * 0.86, cy + r * 0.4, r * 0.12], [s * r * 1.08, cy + r * 0.66, r * 0.1], r * 0.1, r * 0.03), c: CREMA },
+      // Ojos grandes color ámbar, con su brillito.
+      { f: elipsoide([s * r * 0.3, cy - r * 0.08, r * 0.85], [r * 0.15, r * 0.17, r * 0.06]), c: "#5a3410" },
+      { f: elipsoide([s * r * 0.3, cy - r * 0.11, r * 0.89], [r * 0.11, r * 0.12, r * 0.05]), c: "#e2a21f", m: "satinado" },
+      { f: esfera([s * r * 0.3 + r * 0.05, cy - r * 0.04, r * 0.93], r * 0.045), c: "#fff8e8", m: "luz" },
+      // Cejas apenas fruncidas y coloretes.
+      { f: capsula([s * r * 0.14, cy + r * 0.11, r * 0.89], [s * r * 0.48, cy + r * 0.17, r * 0.83], r * 0.05), c: OLIVA },
+      { f: elipsoide([s * r * 0.52, cy - r * 0.32, r * 0.79], [r * 0.11, r * 0.07, r * 0.05]), c: "#e8a08a" },
+    ]),
+    { f: caja([0, cy - r * 0.24, r * 0.89], [r * 0.06, r * 0.045, r * 0.04]), c: "#7a4a35" },
+    // Sonrisita.
+    { f: unir(capsula([-r * 0.13, cy - r * 0.36, r * 0.86], [0, cy - r * 0.41, r * 0.87], r * 0.03), capsula([0, cy - r * 0.41, r * 0.87], [r * 0.13, cy - r * 0.36, r * 0.86], r * 0.03)), c: "#6b3f2c" },
+  ]);
+
+  const arriba = new Group().add(cuerpo, rostro, ...brazos);
+  const grupo = new Group().add(arriba, ...piernas);
   return {
     grupo,
-    brazos,
+    /** Altura de la cadera: por ahí apoya al sentarse. */
+    cadera: pierna,
+    /** Recostado donde se le deje, con las patitas por delante. */
+    sentar() {
+      piernas.forEach((p, i) => p.rotation.set(-1.45, (i ? 1 : -1) * 0.25, 0));
+      brazos.forEach((b, i) => b.rotation.set(-0.45, 0, (i ? 1 : -1) * 0.2));
+      rostro.rotation.z = 0.05;
+    },
     /** `paso` avanza la zancada; `corre` y `agacha` 0..1; `carga`: lleva algo en brazos. */
     animar(paso: number, corre: number, agacha: number, carga = false) {
       const zancada = Math.sin(paso) * corre;
-      piernas.forEach((p, i) => (p.rotation.x = zancada * 0.85 * (i ? -1 : 1)));
-      brazos.forEach((b, i) => (b.rotation.x = carga ? -1.35 : -zancada * 0.9 * (i ? -1 : 1) - agacha * 1.3));
-      alto.rotation.x = corre * 0.22 + agacha * 0.55;
-      alto.position.y = Math.abs(Math.cos(paso)) * 0.12 * corre - agacha * 0.25;
+      piernas.forEach((p, i) => (p.rotation.x = zancada * 0.75 * (i ? -1 : 1)));
+      brazos.forEach((b, i) => (b.rotation.x = carga ? -1.4 : -zancada * 0.8 * (i ? -1 : 1) - agacha * 1.3));
+      arriba.rotation.x = corre * 0.14 + agacha * 0.5;
+      arriba.position.y = Math.abs(Math.cos(paso)) * 0.1 * corre - agacha * 0.3;
     },
   };
 }

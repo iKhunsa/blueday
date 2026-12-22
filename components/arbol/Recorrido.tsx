@@ -8,7 +8,7 @@ import { bajarDelTrineo, crearCaminante, crearMotor, girarVista, levantarse, sal
 import {
   aterrizaje, casetera, chimenea, estaCallado, golpecito, interruptorClic, paso, porDistancia, ronroneo, salto,
   sentarse, silenciar, sorbo,
-  brillo, brisa, cascabeles, toctoc, risaLadron, musicaDuendes, risaDuende, cerilla, soplo, abrirPuerta, cerrarPuerta, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
+  brillo, brisa, cascabeles, toctoc, risaLadron, risitaLadron, musicaDuendes, risaDuende, cerilla, soplo, abrirPuerta, cerrarPuerta, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
 } from "@/lib/arbol/sonido";
 import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS, type Animacion } from "@/lib/arbol/animacion";
 import CuadroFoto from "./CuadroFoto";
@@ -378,12 +378,13 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         if (hecho === "muneco") {
           const luego = (s: number, que: () => void) => void window.setTimeout(que, s * 1000);
           tela();
-          luego(3, risaLadron);
+          luego(2.9, cascabeles);
+          luego(3.1, risaLadron);
           // Sus zancadas y la puerta.
           for (let s = 3.5; s < 10.4; s += 0.28) if (s < 5.8 || s > 7.1) luego(s, paso);
           luego(6.5, tela);
           luego(8.6, abrirPuerta);
-          luego(9.2, risaLadron);
+          luego(9, risitaLadron);
           luego(11.3, cerrarPuerta);
           luego(14.5, cascabeles);
         }

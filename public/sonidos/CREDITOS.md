@@ -35,5 +35,6 @@ Convertidos a MP3. El resto de efectos se generan en el navegador.
 | duendes-baile.mp3 | Holiday Weasel, Kevin MacLeod (incompetech.com), CC BY 4.0 |
 | musica/adornen-los-salones.mp3 | Deck the Halls B, Kevin MacLeod (incompetech.com), CC BY 4.0 |
 | musica/angeles-cantando.mp3 | Angels We Have Heard, Kevin MacLeod (incompetech.com), CC BY 4.0 |
-| sonidos/ladron.mp3 | «Crazy Goblin Laugh», freesound.org/s/857062 (CC0) |
+| sonidos/ladron.mp3 | «cute giggle», freesound.org/s/252218 (CC0) |
+| sonidos/ladron2.mp3 | «Cute Anime Giggle», freesound.org/s/611780 (CC0) |
 | musica/ritmo-navideno.mp3 | Christmas Rap, Kevin MacLeod (incompetech.com), CC BY 4.0 |
