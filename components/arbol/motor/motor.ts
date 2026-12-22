@@ -1612,7 +1612,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
           presa.o.visible = false;
           cargado!.grupo.visible = true;
         }
-        if (cargado) cargado.grupo.position.y = 2.25 - agacha * 1.1;
+        if (cargado) cargado.grupo.position.y = 2.25 - agacha * 0.9;
         // La vista pasa del muñeco a lo que se mueve tras el árbol, y lo sigue.
         mira.copy(g.position).setY(1.7);
         centro.copy(desde).setY(desde.y + 0.25).lerp(mira, suavizar((t - 2.6) / 0.6));

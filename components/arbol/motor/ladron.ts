@@ -96,7 +96,11 @@ export function ladron(alto = true) {
     { f: unir(capsula([-r * 0.13, cy - r * 0.36, r * 0.86], [0, cy - r * 0.41, r * 0.87], r * 0.03), capsula([0, cy - r * 0.41, r * 0.87], [r * 0.13, cy - r * 0.36, r * 0.86], r * 0.03)), c: "#6b3f2c" },
   ]);
 
-  const arriba = new Group().add(cuerpo, rostro, ...brazos);
+  // El torso se dobla por la cadera: así nunca se separa de las piernas.
+  const tronco = new Group().add(cuerpo, rostro, ...brazos);
+  tronco.position.y = -pierna;
+  const arriba = new Group().add(tronco);
+  arriba.position.y = pierna;
   const grupo = new Group().add(arriba, ...piernas);
   return {
     grupo,
@@ -114,7 +118,7 @@ export function ladron(alto = true) {
       piernas.forEach((p, i) => (p.rotation.x = zancada * 0.75 * (i ? -1 : 1)));
       brazos.forEach((b, i) => (b.rotation.x = carga ? -1.4 : -zancada * 0.8 * (i ? -1 : 1) - agacha * 1.3));
       arriba.rotation.x = corre * 0.14 + agacha * 0.5;
-      arriba.position.y = Math.abs(Math.cos(paso)) * 0.1 * corre - agacha * 0.3;
+      arriba.position.y = pierna + Math.abs(Math.cos(paso)) * 0.05 * corre - agacha * 0.14;
     },
   };
 }
