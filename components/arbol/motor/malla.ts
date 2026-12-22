@@ -19,8 +19,10 @@ const ACABADOS: Record<Material, [number, number, number]> = {
 
 function material(realce: number) {
   const m = new MeshStandardMaterial({ vertexColors: true, envMapIntensity: 0.75 });
+  // Cuánto brilla por sí mismo, además de sus vóxeles de luz.
+  m.userData.realce = { value: realce };
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, LUZ_ARBOL);
+    Object.assign(shader.uniforms, LUZ_ARBOL, { realce: m.userData.realce });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec3 acabado;\nvarying vec3 vAcabado;\nvarying vec3 vMundoLuz;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAcabado = acabado;")
@@ -35,29 +37,40 @@ function material(realce: number) {
         varying vec3 vAcabado;
         varying vec3 vMundoLuz;
         uniform highp sampler3D luzVol;
-        uniform float luzGiro, luzFuerza;
+        uniform float luzGiro, luzFuerza, realce, luzOla, luzFase;
+        uniform vec2 luzTurnos;
         uniform vec3 luzMin, luzTam;`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vAcabado.x;")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vAcabado.y;")
-      .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance += diffuseColor.rgb * (vAcabado.z + ${realce.toFixed(2)});
+      .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance += diffuseColor.rgb * (vAcabado.z + realce);
         if (luzFuerza > 0.001) {
           float c = cos(luzGiro), s = sin(luzGiro);
           vec3 local = vec3(c * vMundoLuz.x - s * vMundoLuz.z, vMundoLuz.y, s * vMundoLuz.x + c * vMundoLuz.z);
           vec3 uvw = (local - luzMin) / luzTam;
           if (all(greaterThan(uvw, vec3(0.0))) && all(lessThan(uvw, vec3(1.0)))) {
-            vec3 bombillas = texture(luzVol, uvw).rgb;
+            vec4 celda = texture(luzVol, uvw);
+            // La luz proyectada hace lo mismo que las bombillas que la dan.
+            float turno = mix(luzTurnos.y, luzTurnos.x, celda.a);
+            if (luzOla > 0.5) {
+              float o = clamp(0.5 + 0.8 * sin(luzFase * 2.4 - local.y / 7.0 * 8.0), 0.0, 1.0);
+              turno = 0.14 + o * o * (3.0 - 2.0 * o);
+            }
+            vec3 bombillas = celda.rgb;
             totalEmissiveRadiance += (diffuseColor.rgb * 1.4 + 0.045) * bombillas * bombillas * luzFuerza
               + diffuseColor.rgb * bombillas * luzFuerza * 0.6;
+            totalEmissiveRadiance -= (1.0 - turno) * ((diffuseColor.rgb * 1.4 + 0.045) * bombillas * bombillas + diffuseColor.rgb * bombillas * 0.6) * luzFuerza;
           }
         }`);
   };
-  m.customProgramCacheKey = () => `voxel-${realce}`;
+  m.customProgramCacheKey = () => "voxel";
   return m;
 }
 
 export const MATERIAL_VOXEL = material(0);
 /** Resalta lo elegido sin recuadros alrededor. */
 export const MATERIAL_ELEGIDO = material(0.35);
+/** La punta del árbol: el motor la enciende y apaga con las luces. */
+export const MATERIAL_ESTRELLA = material(0);
 
 const SOMBRA_ESQUINA = [0.5, 0.68, 0.84, 1];
 const ESQUINAS: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];

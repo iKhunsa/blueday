@@ -1,6 +1,7 @@
 // Estado del árbol y operaciones sobre él. Puro y sin dependencias: lo usan el
 // navegador (para pintar al instante) y el servidor (para guardar).
 
+import { ANIMACIONES, RITMOS, type Animacion } from "./animacion.ts";
 import { CINE_INICIAL, cambiosDeCine, type Cine } from "./cine.ts";
 
 export const ESFERAS = [
@@ -49,8 +50,15 @@ export type Config = {
   regalo: string;
   /** La lámpara de pie junto al sofá. */
   lampara: boolean;
+  /** Ventanas abiertas, un bit cada una. */
+  ventanas: number;
+  /** Cómo alumbran las luces del árbol, y a qué velocidad. */
+  animacion: Animacion;
+  ritmo: number;
   /** Fotos puestas en los cuadros: cuadro → foto. */
   cuadros: Record<string, string>;
+  /** La foto que hay dentro de cada regalo del árbol: regalo → foto. */
+  regalos: Record<string, string>;
 };
 
 export type Colecciones = { items: Item[]; trazos: Trazo[]; fotos: Foto[] };
@@ -74,7 +82,11 @@ export const CONFIG_INICIAL: Config = {
   luz: true,
   regalo: "",
   lampara: true,
+  ventanas: 0,
+  animacion: "respiran",
+  ritmo: 1,
   cuadros: {},
+  regalos: {},
 };
 
 export const estadoVacio = (): Estado => ({ config: { ...CONFIG_INICIAL }, cine: CINE_INICIAL, items: [], trazos: [], fotos: [] });
@@ -159,6 +171,10 @@ function validarValor(coleccion: Coleccion, v: unknown): Item | Trazo | Foto | n
   return { id, clase, estilo, puntos: puntos as Punto[], ...lado, ...(apoyado ? { q: q as Apoyo[] } : {}) };
 }
 
+/** Un mapa pequeño de cosa → foto. */
+const esFotos = (v: unknown, maximo: number) =>
+  esObjeto(v) && Object.keys(v).length <= maximo && Object.entries(v).every(([k, f]) => esId(k) && esId(f));
+
 const VALORES_CONFIG: { [K in keyof Config]: (v: unknown) => boolean } = {
   forma: (v) => esUno(FORMAS, v),
   tamano: (v) => esUno(TAMANOS, v),
@@ -168,7 +184,11 @@ const VALORES_CONFIG: { [K in keyof Config]: (v: unknown) => boolean } = {
   luz: (v) => typeof v === "boolean",
   regalo: (v) => v === "" || esId(v),
   lampara: (v) => typeof v === "boolean",
-  cuadros: (v) => esObjeto(v) && Object.keys(v).length <= 16 && Object.entries(v).every(([k, f]) => esId(k) && esId(f)),
+  ventanas: (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 7,
+  animacion: (v) => esUno(ANIMACIONES, v),
+  ritmo: (v) => (RITMOS as readonly unknown[]).includes(v),
+  cuadros: (v) => esFotos(v, 16),
+  regalos: (v) => esFotos(v, LIMITES.fotos),
 };
 
 export function validarOperacion(op: unknown): Operacion | null {

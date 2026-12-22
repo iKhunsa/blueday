@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState, type ReactNode } from "react";
+import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS } from "@/lib/arbol/animacion";
 import {
   CLASICOS, ESFERAS, FALDAS, FORMAS, GUIRNALDAS, LIMITES, LUCES, PUNTAS, REGALOS, TAMANOS,
   type Config, type Trazo,
@@ -99,7 +100,11 @@ export default function Caja(props: Props) {
         elegir: () => alConfigurar({ punta }),
       })),
     }],
-    luces: () => [{ opciones: elegibles("luces", LUCES, (k) => [ESTILOS_LUZ[k].nombre, <IconoTramo key={k} colores={ESTILOS_LUZ[k].colores} />]) }],
+    luces: () => [
+      { opciones: elegibles("luces", LUCES, (k) => [ESTILOS_LUZ[k].nombre, <IconoTramo key={k} colores={ESTILOS_LUZ[k].colores} />]) },
+      { titulo: "Cómo alumbran", opciones: ajustes("animacion", ANIMACIONES, (v) => NOMBRES_ANIMACION[v]) },
+      { titulo: "Ritmo", opciones: ajustes("ritmo", RITMOS, (v) => NOMBRES_RITMO[v]) },
+    ],
     guirnaldas: () => [{
       opciones: elegibles("guirnaldas", GUIRNALDAS, (k) => [GUIRNALDA_MODELOS[k].nombre, <Icono key={k} rejilla={muestras[k]} />]),
     }],

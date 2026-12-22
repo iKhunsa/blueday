@@ -15,8 +15,9 @@ import { GUIRNALDA_MODELOS } from "@/lib/arbol/voxel/guirnaldas";
 import { ESTILOS_LUZ, modeloDe, tallaDe } from "@/lib/arbol/voxel/modelos";
 import { ruido } from "@/lib/arbol/voxel/rejilla";
 import { ocupado } from "@/lib/arbol/anclajes";
+import { brillo } from "@/lib/arbol/animacion";
 import { halos } from "./brillos";
-import { geometriaDe, malla, MATERIAL_VOXEL } from "./malla";
+import { geometriaDe, malla, MATERIAL_ESTRELLA, MATERIAL_VOXEL } from "./malla";
 
 export type Objeto = { grupo: Group; animar?: (t: number) => void };
 
@@ -101,8 +102,10 @@ export function punta(tipo: string, config: Config, encendido: boolean): Objeto 
   // El casquillo se inserta en la copa.
   figura.position.set(x, y - 0.06, z);
   // La estrella brilla siempre; con las luces encendidas, más.
-  const aura = halos([new Vector3(x, y + 0.28, z - 0.08)], [new Color("#ffc35c")], 0.55, encendido ? 0.25 : 0.18);
+  const aura = halos([new Vector3(x, y + 0.28, z - 0.08)], [new Color("#ffc35c")], 0.9, 0);
+  figura.traverse((o) => o instanceof Mesh && o.material === MATERIAL_VOXEL && (o.material = MATERIAL_ESTRELLA));
   const grupo = new Group().add(figura, aura);
+  grupo.userData.aura = aura;
   return { grupo };
 }
 
@@ -222,8 +225,10 @@ const CASQUILLO_MATERIAL = new MeshStandardMaterial({ color: "#193522", roughnes
 
 /** Separación entre bombillas a lo largo del cable. */
 const ENTRE_LUCES = 0.125;
+/** 0 apagadas, 1 encendidas. El motor lo lleva suavemente de un valor a otro. */
+export const CORRIENTE = { v: 0 };
 
-function luces(trazo: Omit<Trazo, "id">, config: Config, encendido: boolean): Objeto {
+function luces(trazo: Omit<Trazo, "id">, config: Config): Objeto {
   const { estilo } = trazo;
   const { colores } = ESTILOS_LUZ[estilo];
   // El cable va metido entre las hojas; las bombillas asoman.
@@ -250,28 +255,35 @@ function luces(trazo: Omit<Trazo, "id">, config: Config, encendido: boolean): Ob
 
   const base = sitios.map((_, i) => new Color(colores[i % colores.length]));
   // La motor hornea su luz sobre lo que tienen cerca.
-  grupo.userData.focos = encendido ? sitios.map((pos, i) => ({ pos, color: base[i] })) : [];
+  grupo.userData.focos = sitios.map((pos, i) => ({ pos, color: base[i], i }));
   // Resplandor óptico mínimo: la bombilla tiene que seguir viéndose como tal.
-  if (encendido) grupo.add(halos(sitios, base, 0.085, 0.3));
+  const aura = halos(sitios, base, 0.085, 0.3);
+  grupo.add(aura);
+  const tintes = aura.geometry.getAttribute("color");
 
-  const secuencia = estilo === "secuencia";
   const tono = new Color();
   const animar = (t: number) => {
+    const modo = config.animacion ?? "respiran", ritmo = config.ritmo ?? 1;
     base.forEach((c, i) => {
-      // Cada una respira a su ritmo, despacio; "en secuencia" hace una ola.
-      const onda = 0.5 + 0.5 * (secuencia
-        ? Math.sin(t * 2.2 - ((i % 3) * Math.PI * 2) / 3)
-        : Math.sin(t * (0.7 + ruido(i, 1, 4) * 0.7) + ruido(i, 2, 4) * 6.3));
-      focos.setColorAt(i, tono.copy(c).multiplyScalar(encendido ? (secuencia ? 0.9 + 1.2 * onda : 1.55 + 0.45 * onda) : 0.22));
+      const altura = sitios[i].y / 7;
+      // El estilo "en secuencia" siempre hace su propia ola de tres tiempos.
+      const fuerza = estilo === "secuencia"
+        ? 0.9 + 1.2 * (0.5 + 0.5 * Math.sin(t * ritmo * 2.2 - ((i % 3) * Math.PI * 2) / 3))
+        : brillo(modo, t * ritmo, i, altura);
+      const luz = CORRIENTE.v * fuerza;
+      focos.setColorAt(i, tono.copy(c).multiplyScalar(0.22 * (1 - CORRIENTE.v) + luz));
+      tono.copy(c).multiplyScalar(luz / 1.75);
+      tintes.setXYZ(i, tono.r, tono.g, tono.b);
     });
+    tintes.needsUpdate = true;
     if (focos.instanceColor) focos.instanceColor.needsUpdate = true;
   };
   animar(0);
   return { grupo, animar };
 }
 
-export function tramo(dato: Omit<Trazo, "id"> & { id?: string }, config: Config, encendido: boolean): Objeto {
-  const objeto = dato.clase === "luz" ? luces(dato, config, encendido) : guirnalda(dato, config);
+export function tramo(dato: Omit<Trazo, "id"> & { id?: string }, config: Config): Objeto {
+  const objeto = dato.clase === "luz" ? luces(dato, config) : guirnalda(dato, config);
   objeto.grupo.userData.trazo = dato.id ?? null;
   return objeto;
 }

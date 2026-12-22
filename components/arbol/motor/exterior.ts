@@ -20,6 +20,12 @@ const LUNA = new Vector3(-0.35, 0.75, 0.55).normalize();
 
 /** Faroles, casas y abeto: posición (xyz) y alcance (w) de su luz cálida. */
 const LAMPARAS = Array.from({ length: 16 }, () => new Vector4());
+/** Delante de cada ventana, las tres últimas. */
+const BAJO_VENTANAS: [number, number][] = [[-2.85, -4.4], [-8.7, 1.2], [-8.7, 6.6]];
+
+export function luzDeVentanas(encendida: boolean) {
+  BAJO_VENTANAS.forEach(([x, z], i) => LAMPARAS[13 + i].set(x, 1.2, z, encendida ? 4.5 : 0));
+}
 
 /** El material de fuera suma la luz cálida de las lámparas cercanas sobre lo que toca. */
 const conColor = new MeshBasicMaterial({ vertexColors: true });

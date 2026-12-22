@@ -1,7 +1,7 @@
 // La luz de las bombillas sobre lo que tienen cerca, sin una luz por bombilla:
 // se hornea en una textura 3D alrededor del árbol y el material voxel la suma a
 // cada píxel según dónde cae. Ramas, adornos, tronco y falda la reciben.
-import { Color, Data3DTexture, LinearFilter, RGBAFormat } from "three";
+import { Color, Data3DTexture, LinearFilter, RGBAFormat, Vector2 } from "three";
 import type { Foco } from "./brillos";
 
 const MIN = [-2.6, 0, -2.6], TAMANO = [5.2, 7.8, 5.2];
@@ -19,6 +19,11 @@ export const LUZ_ARBOL = {
   /** Giro del árbol, para leer la textura en su espacio. */
   luzGiro: { value: 0 },
   luzFuerza: { value: 0 },
+  /** Fuerza de cada uno de los dos turnos de bombillas. */
+  luzTurnos: { value: new Vector2(1, 1) },
+  /** 1 si la luz sube por el árbol como una ola, y su fase. */
+  luzOla: { value: 0 },
+  luzFase: { value: 0 },
   luzMin: { value: MIN },
   luzTam: { value: TAMANO },
 };
@@ -34,7 +39,9 @@ export function hornearLuz(focos: Foco[]) {
   const suma = new Float32Array(datos.length);
   const paso = TAMANO.map((t, i) => t / CELDAS[i]);
   const rebote = new Color();
-  for (const { pos, color: bombilla } of focos) {
+  // Cuánta de la luz de cada celda es del primer turno.
+  const primero = new Float32Array(datos.length / 4);
+  for (const { pos, color: bombilla, i: turno } of focos) {
     const color = rebote.copy(bombilla).lerp(CALIDO, 0.45);
     const p = [pos.x, pos.y, pos.z];
     const desde = p.map((v, i) => Math.max(0, Math.floor((v - ALCANCE - MIN[i]) / paso[i])));
@@ -49,9 +56,14 @@ export function hornearLuz(focos: Foco[]) {
           suma[i] += color.r * k;
           suma[i + 1] += color.g * k;
           suma[i + 2] += color.b * k;
+          if (turno % 2 === 0) primero[i / 4] += (color.r + color.g + color.b) * k;
         }
   }
   // Curva suave: donde se juntan varias, satura sin quemarse.
-  for (let i = 0; i < datos.length; i++) datos[i] = 255 * (1 - Math.exp(-suma[i] * 1.1));
+  for (let i = 0; i < datos.length; i += 4) {
+    for (let c = 0; c < 3; c++) datos[i + c] = 255 * (1 - Math.exp(-suma[i + c] * 1.1));
+    const total = suma[i] + suma[i + 1] + suma[i + 2];
+    datos[i + 3] = total ? (255 * primero[i / 4]) / total : 128;
+  }
   volumen.needsUpdate = true;
 }

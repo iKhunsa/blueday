@@ -1,5 +1,5 @@
 // Mobiliario y detalles de la sala. Cada mueble mira a +Z y se apoya en y = 0.
-import { Color, Vector3, BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight } from "three";
+import { BufferAttribute, BufferGeometry, Points, PointsMaterial, Color, Vector3, BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight } from "three";
 import { banda, caja, capsula, cortar, curva, elipsoide, esfera, restar, toro, tubo, unir } from "@/lib/arbol/voxel/formas";
 import { ruido, voxelizar, type Parte, type Vec3 } from "@/lib/arbol/voxel/rejilla";
 import { halos } from "./brillos";
@@ -174,24 +174,75 @@ export function chimenea(): { grupo: Group; animar: (t: number) => void; avivar:
 /** Medidas del hueco que la ventana tapa en la pared. */
 export const HUECO = { ancho: 1.7, alto: 2.2 };
 
-/** Marco con profundidad y cristal: lo que se ve detrás está de verdad fuera. */
-export function ventana(): Group {
+/**
+ * Marco con profundidad y dos hojas que se abren hacia fuera: lo que se ve
+ * detrás está de verdad fuera, y abierta entran la brisa y algún copo.
+ */
+export function ventana(): { grupo: Group; abrir: (cuanto: number, t: number) => void } {
   const marco = liso("#be9974", { roughness: 0.6 });
   const nieve = liso("#e6eef7", { emissive: "#44546b", roughness: 0.6 });
-  const cristal = bloque([HUECO.ancho, HUECO.alto, 0.01], [0, 0, 0.02],
-    new MeshStandardMaterial({ color: "#9fc0e8", roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.08, depthWrite: false }));
-  return new Group().add(
-    cristal,
+  const vidrio = new MeshStandardMaterial({ color: "#9fc0e8", roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.08, depthWrite: false });
+  /** Una hoja, con la bisagra en el eje Y; `lado` -1 izquierda, 1 derecha. */
+  const hoja = (lado: number) => {
+    const ancho = HUECO.ancho / 2, x = (-lado * ancho) / 2;
+    const g = new Group().add(
+      bloque([ancho, HUECO.alto, 0.01], [x, 0, 0], vidrio),
+      bloques([
+        [[0.06, HUECO.alto, 0.08], [-lado * 0.03, 0, 0]], [[0.05, HUECO.alto, 0.08], [-lado * (ancho - 0.025), 0, 0]],
+        [[ancho, 0.06, 0.08], [x, HUECO.alto / 2 - 0.03, 0]], [[ancho, 0.06, 0.08], [x, -HUECO.alto / 2 + 0.03, 0]],
+        [[ancho, 0.05, 0.07], [x, 0.02, 0]],
+        [[0.05, 0.12, 0.05], [-lado * (ancho - 0.08), -0.12, 0.07]],
+      ], marco),
+    );
+    g.position.set((lado * HUECO.ancho) / 2, 0, 0.02);
+    return g;
+  };
+  const hojas = [hoja(-1), hoja(1)];
+  const cortinas = [-1.2, -1.05, 1.05, 1.2].map((x, i) =>
+    bloque([0.19, 2.85, 0.14 + (i % 2) * 0.07], [x, -0.12, 0.24], liso("#7d2029", { roughness: 0.95 })));
+  // Copos que la brisa mete en la sala.
+  const COPOS = 60;
+  const copos = new Points(
+    new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(COPOS * 3), 3)),
+    new PointsMaterial({ color: "#eef4ff", size: 0.03, transparent: true, opacity: 0.85 }),
+  );
+  copos.raycast = () => {};
+  copos.frustumCulled = false;
+  const grupo = new Group().add(
+    ...hojas,
+    ...cortinas,
+    copos,
     bloques([
       [[1.95, 0.15, 0.34], [0, 1.16, 0]], [[2.05, 0.16, 0.44], [0, -1.17, 0.05]],
       [[0.15, 2.45, 0.34], [-0.92, 0, 0]], [[0.15, 2.45, 0.34], [0.92, 0, 0]],
-      [[1.75, 0.06, 0.12], [0, 0.02, 0.03]], [[0.06, 2.2, 0.12], [0, 0, 0.03]],
       [[2.2, 0.1, 0.2], [0, 1.34, 0.08]],
     ], marco),
     bloques([[[1.9, 0.07, 0.22], [0, -1.06, 0.16]], [[0.6, 0.06, 0.2], [-0.55, -1.01, 0.16]], [[1.9, 0.09, 0.3], [0, -1.08, -0.2]]], nieve),
-    bloques([-1.2, -1.05, 1.05, 1.2].map((x, i): [Medida, Medida] => [[0.19, 2.85, 0.14 + (i % 2) * 0.07], [x, -0.12, 0.24]]), liso("#7d2029", { roughness: 0.95 })),
     bloque([2.9, 0.09, 0.09], [0, 1.44, 0.26], liso("#c6a15b", { metalness: 0.7, roughness: 0.35 })),
   );
+  return {
+    grupo,
+    abrir(cuanto, t) {
+      hojas[0].rotation.y = cuanto * 1.75;
+      hojas[1].rotation.y = -cuanto * 1.75;
+      cortinas.forEach((c, i) => {
+        const vuelo = cuanto * (0.5 + 0.5 * Math.sin(t * 1.7 + i * 1.3));
+        c.position.z = 0.24 + vuelo * 0.16;
+        c.rotation.z = (i < 2 ? -1 : 1) * vuelo * 0.035;
+      });
+      copos.visible = cuanto > 0.3;
+      if (!copos.visible) return;
+      const p = copos.geometry.getAttribute("position");
+      for (let i = 0; i < COPOS; i++) {
+        const fase = (t * (0.16 + ruido(i, 1, 6) * 0.12) + ruido(i, 2, 6)) % 1;
+        p.setXYZ(i,
+          (ruido(i, 3, 6) - 0.5) * HUECO.ancho + Math.sin(t + i) * 0.08 * fase,
+          (ruido(i, 4, 6) - 0.3) * HUECO.alto - fase * 1.2,
+          -0.1 + fase * 1.5);
+      }
+      p.needsUpdate = true;
+    },
+  };
 }
 
 /** Placa con tecla; `pulsar` la inclina. El volumen invisible hace fácil acertarle. */

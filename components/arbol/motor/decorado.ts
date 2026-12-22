@@ -1,11 +1,12 @@
 // La sala. `frente` es lo que queda detrás de la cámara del editor y
 // solo se ve al recorrer el lugar en primera persona.
-import { Group } from "three";
+import { AdditiveBlending, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SpotLight, Vector3 } from "three";
 import type { Zona } from "@/lib/arbol/caminar";
 import { ruido } from "@/lib/arbol/voxel/rejilla";
 import { cascanueces, cuadro, festonVentana, lampara, perchero, planta, reloj } from "./adornos";
 import { exterior } from "./exterior";
 import { gato } from "./gato";
+import { gatoNegro } from "./gatoNegro";
 import { radioSala, rinconTele, taza } from "./interactivos";
 import { tocon } from "./talla";
 import { leerRadio } from "@/lib/arbol/radio";
@@ -20,7 +21,8 @@ export type Escenario3D = {
   animar: (t: number) => void;
   /** Coloca la tecla del interruptor, si la escena tiene uno. */
   pulsar?: (encendida: boolean) => void;
-  acariciar?: () => void;
+  /** Qué ventanas están abiertas (un bit cada una) y si la sala está a oscuras. */
+  ventanas?: (abiertas: number, aOscuras: boolean) => void;
   avivar?: () => void;
   lampara?: (encendida: boolean) => void;
   cascanueces?: (bailar: boolean) => void;
@@ -98,12 +100,67 @@ function pared(ancho: number, huecos: number[] = []): Group {
   );
 }
 
+let reja: CanvasTexture | null = null;
+
+/** La sombra de la ventana sobre el suelo: cuatro cristales de borde suave. */
+function texturaVentana(): CanvasTexture {
+  if (reja) return reja;
+  const lienzo = document.createElement("canvas");
+  lienzo.width = 128;
+  lienzo.height = 192;
+  const ctx = lienzo.getContext("2d")!;
+  ctx.filter = "blur(6px)";
+  for (const x of [16, 68])
+    for (const y of [16, 100]) {
+      const brillo = ctx.createLinearGradient(0, y, 0, y + 76);
+      brillo.addColorStop(0, "rgba(255,255,255,0.9)");
+      brillo.addColorStop(1, "rgba(255,255,255,0.35)");
+      ctx.fillStyle = brillo;
+      ctx.fillRect(x, y, 44, 76);
+    }
+  return (reja = new CanvasTexture(lienzo));
+}
+
+/** La luz de fuera que entra por una ventana: un foco y su mancha en el suelo. */
+function claroDeVentana(x: number, z: number, giro: number, color: string) {
+  const dentro = new Vector3(Math.sin(giro), 0, Math.cos(giro));
+  const foco = new SpotLight(color, 0, 11, 0.55, 0.8, 1.2);
+  foco.position.set(x, ALTO_VENTANA + 1.4, z).addScaledVector(dentro, -1.4);
+  foco.target.position.set(x, 0, z).addScaledVector(dentro, 2.6);
+  const mancha = new Mesh(
+    new PlaneGeometry(1.8, 2.9),
+    new MeshBasicMaterial({ map: texturaVentana(), color, transparent: true, blending: AdditiveBlending, depthWrite: false }),
+  );
+  mancha.rotation.set(-Math.PI / 2, 0, giro);
+  mancha.position.set(x, 0.035, z).addScaledVector(dentro, 2.1);
+  mancha.raycast = () => {};
+  return {
+    grupo: new Group().add(foco, foco.target, mancha),
+    encender(aOscuras: boolean) {
+      foco.intensity = aOscuras ? 26 : 3;
+      mancha.material.opacity = aOscuras ? 0.2 : 0.03;
+    },
+  };
+}
+
 function sala(): Escenario3D {
   const fuego = chimenea();
   const largo = Z1 - Z0, medio = (Z0 + Z1) / 2;
   const fuera = exterior();
   const tecla = interruptor();
   const michi = gato();
+  const paseante = gatoNegro();
+  Object.assign(michi.grupo.userData, { lomo: 0.335, frente: true, acariciar: michi.acariciar });
+  // Las tres ventanas: su hoja, y la luz que dejan entrar.
+  const huecos = [
+    { x: VENTANA_FONDO, z: Z0 + 0.1, giro: 0, color: "#9db8ff" },
+    ...VENTANAS_LADO.map((z, i) => ({ x: -X + 0.1, z, giro: Math.PI / 2, color: i ? "#ffc98a" : "#9db8ff" })),
+  ].map((h, i) => {
+    const v = ventana();
+    Object.assign(v.grupo.userData, { accion: "ventana", ventana: i });
+    return { ...h, ventana: v, claro: claroDeVentana(h.x, h.z, h.giro, h.color), abierta: 0, meta: 0 };
+  });
+  let antes = 0;
   const pie = lampara();
   const soldado = cascanueces();
   const colgador = perchero();
@@ -117,6 +174,7 @@ function sala(): Escenario3D {
   const rincon = rinconTele();
   const aparato = radioSala();
   const estante = estanteria();
+  estante.userData.accion = "libro";
   aparato.grupo.position.set(-0.1, 0.4 + 2 * 0.98, 0.1);
   estante.add(aparato.grupo);
   /** Un sofá en el que sentarse: dónde quedan los ojos y hacia dónde se mira. */
@@ -131,8 +189,8 @@ function sala(): Escenario3D {
     // Girada 90°, la x local de la pared izquierda avanza hacia -Z.
     en(pared(largo, VENTANAS_LADO.map((z) => medio - z)), -X, 0, medio, Math.PI / 2),
     en(pared(largo), X, 0, medio, -Math.PI / 2),
-    en(ventana(), VENTANA_FONDO, ALTO_VENTANA, Z0 + 0.1),
-    ...VENTANAS_LADO.map((z) => en(ventana(), -X + 0.1, ALTO_VENTANA, z, Math.PI / 2)),
+    ...huecos.map(({ ventana: v, x, z, giro }) => en(v.grupo, x, ALTO_VENTANA, z, giro)),
+    ...huecos.map((h) => h.claro.grupo),
     en(fuego.grupo, 3, 0, Z0 + 0.28),
     en(estante, X - 0.55, 0, 2.2, -Math.PI / 2),
     asiento(en(sofa("#285a43", "#1d4231", ["#c6a15b", "#8a171d"]), -5.55, 0, 3.9, Math.PI / 2), -5.35, 4.65, -Math.PI / 2),
@@ -140,6 +198,7 @@ function sala(): Escenario3D {
     en(alfombra(4.6, 3.2), -4.1, 0.01, 4.2),
     // El gato, en el cojín del sofá.
     en(michi.grupo, -5.45, 0.95, 3.5, Math.PI / 2),
+    paseante.grupo,
     en(pie.grupo, -6.25, 0, 6.85),
     // La taza, sobre la mesita de la izquierda.
     en(chocolatada.grupo, -5.555, 0.775, 0.476, 2.6),
@@ -167,7 +226,7 @@ function sala(): Escenario3D {
     en(nombrar(cuadro("corazon", 0.42, 0.42), "c8"), -2, 3.5, Z1 - 0.16, Math.PI),
     en(reloj(), -0.4, 4.2, Z1 - 0.14, Math.PI),
     en(festonVentana(2.4), 3.2, 4.75, Z1 - 0.45, Math.PI),
-    en(colgador.grupo, 5.4, 0, 10.2, -0.6),
+    en(colgador.grupo, 5.4, 0, 10.2, Math.PI + 0.45),
     en(planta(false), 6.3, 0, 8.9),
     bloque([2 * X, 0.2, largo], [0, ALTO_SALA + 0.1, medio], liso("#3a241c")),
     bloques([Z0 + 2, medio, Z1 - 2].map((z): [Medida, Medida] => [[2 * X, 0.3, 0.42], [0, ALTO_SALA - 0.15, z]]), liso("#643c2d")),
@@ -196,13 +255,26 @@ function sala(): Escenario3D {
       fuego.animar(t);
       fuera.animar(t);
       michi.animar(t);
+      paseante.animar(t);
+      // Las hojas giran despacio hasta donde toque.
+      const dt = Math.min(0.05, Math.max(0, t - antes));
+      antes = t;
+      huecos.forEach((h) => {
+        h.abierta = dt ? h.abierta + (h.meta - h.abierta) * Math.min(1, dt * 3.5) : h.meta;
+        h.ventana.abrir(h.abierta, t);
+      });
       soldado.animar();
       chocolatada.animar(t);
       rincon.animar(t);
       aparato.animar(t, leerRadio().sonando);
     },
     pulsar: tecla.pulsar,
-    acariciar: michi.acariciar,
+    ventanas(abiertas, aOscuras) {
+      huecos.forEach((h, i) => {
+        h.meta = abiertas & (1 << i) ? 1 : 0;
+        h.claro.encender(aOscuras);
+      });
+    },
     avivar: fuego.avivar,
     lampara: pie.encender,
     cascanueces: soldado.comer,

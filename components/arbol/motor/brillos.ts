@@ -33,8 +33,8 @@ export function halos(puntos: Vector3[], colores: Color[], tamano: number, fuerz
   return salida;
 }
 
-export type Foco = { pos: Vector3; color: Color };
-export type Mancha = { pos: Vector3; color: Color; cuantos: number };
+export type Foco = { pos: Vector3; color: Color; /** Su sitio en la tira: marca su turno. */ i: number };
+export type Mancha = { pos: Vector3; color: Color; cuantos: number; focos: Foco[] };
 
 /**
  * Reparte las bombillas en `n` zonas alrededor del árbol (cuatro lados por altura)
@@ -64,6 +64,6 @@ export function agrupar(focos: Foco[], n: number): Mancha[] {
     const fuera = (zona.reduce((s, f) => s + Math.hypot(f.pos.x, f.pos.z), 0) / zona.length + 0.3) / radio;
     pos.x *= fuera;
     pos.z *= fuera;
-    return { pos, color, cuantos: zona.length };
+    return { pos, color, cuantos: zona.length, focos: zona };
   });
 }

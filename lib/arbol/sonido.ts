@@ -192,9 +192,39 @@ export function cascabeles() {
   for (let i = 0; i < 14; i++) nota(1600 + Math.random() * 900, i * 0.09, 0.14, 0.022);
 }
 
+/** La savia que se queja al calentarse: un chirrido fino que sube y tiembla. */
+function chirrido(inicio: number, desde: number, hasta: number, duracion: number) {
+  const ctx = audio();
+  const t = ctx.currentTime + inicio;
+  const voz = ctx.createOscillator(), temblor = ctx.createOscillator();
+  const alcance = ctx.createGain(), filtro = ctx.createBiquadFilter(), ganancia = ctx.createGain();
+  voz.type = "sawtooth";
+  voz.frequency.setValueAtTime(desde, t);
+  voz.frequency.linearRampToValueAtTime(hasta, t + duracion);
+  temblor.frequency.value = 27;
+  alcance.gain.value = desde * 0.06;
+  temblor.connect(alcance).connect(voz.frequency);
+  filtro.type = "bandpass";
+  filtro.frequency.value = hasta * 2;
+  filtro.Q.value = 6;
+  ganancia.gain.setValueAtTime(0.001, t);
+  ganancia.gain.exponentialRampToValueAtTime(0.05, t + duracion * 0.3);
+  ganancia.gain.exponentialRampToValueAtTime(0.001, t + duracion);
+  voz.connect(filtro).connect(ganancia).connect(salida());
+  for (const o of [voz, temblor]) {
+    o.start(t);
+    o.stop(t + duracion);
+  }
+}
+
+/** El leño cae al fuego: golpe, chirridos y chisporroteo que se apaga poco a poco. */
 export function lena() {
   ruidoSeco(240, 0.22, 0.26);
-  for (let i = 0; i < 18; i++) ruidoSeco(2000 + Math.random() * 2500, 0.03, 0.09, 0.1 + Math.random() * 1.3, "bandpass");
+  chirrido(0.25, 620, 1050, 0.7);
+  chirrido(1.3, 880, 1400, 0.5);
+  chirrido(2.4, 540, 760, 0.6);
+  ruidoSeco(5200, 0.9, 0.025, 0.2, "bandpass");
+  for (let i = 0; i < 34; i++) ruidoSeco(2000 + Math.random() * 2500, 0.03, 0.1 * (1 - i / 40), 0.1 + i * 0.1 + Math.random() * 0.1, "bandpass");
 }
 
 export function estallido() {
@@ -227,4 +257,45 @@ export function tallar() {
   ruidoSeco(1900 + Math.random() * 700, 0.05, 0.2, 0, "bandpass");
   nota(210 + Math.random() * 60, 0, 0.09, 0.035, "triangle");
   ruidoSeco(3600, 0.11, 0.035, 0.05, "bandpass");
+}
+
+/** Una hoja al pasar. */
+export const pagina = () => {
+  ruidoSeco(2600, 0.22, 0.05, 0, "bandpass");
+  ruidoSeco(1400, 0.16, 0.035, 0.08, "bandpass");
+};
+
+/** Brisa de invierno en bucle, para cuando hay una ventana abierta. */
+export function brisa() {
+  const ctx = audio();
+  const bufer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+  const datos = bufer.getChannelData(0);
+  for (let i = 0, previo = 0; i < datos.length; i++) {
+    previo = previo * 0.97 + (Math.random() * 2 - 1) * 0.03;
+    datos[i] = previo * 6;
+  }
+  const fuente = ctx.createBufferSource();
+  const filtro = ctx.createBiquadFilter();
+  const ganancia = ctx.createGain();
+  const rafaga = ctx.createOscillator(), alcance = ctx.createGain();
+  fuente.buffer = bufer;
+  fuente.loop = true;
+  filtro.type = "bandpass";
+  filtro.frequency.value = 480;
+  filtro.Q.value = 0.8;
+  // El silbido sube y baja despacio.
+  rafaga.frequency.value = 0.13;
+  alcance.gain.value = 190;
+  rafaga.connect(alcance).connect(filtro.frequency);
+  ganancia.gain.value = 0;
+  fuente.connect(filtro).connect(ganancia).connect(salida());
+  fuente.start();
+  rafaga.start();
+  return {
+    volumen: (v: number) => ganancia.gain.setTargetAtTime(v, ctx.currentTime, 0.4),
+    parar: () => {
+      fuente.stop();
+      rafaga.stop();
+    },
+  };
 }

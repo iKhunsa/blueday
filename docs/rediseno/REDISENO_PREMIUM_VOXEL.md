@@ -46,6 +46,12 @@ Sustituye a la colocación por silueta descrita más abajo.
 - Se eliminó la escena «Noche nevada».
 - Pendiente antes de publicar: `npm run build` y prueba en un móvil.
 
+## Vida en la sala (quinta iteración)
+
+- Luces configurables (`lib/arbol/animacion.ts`); la luz proyectada y las luces reales siguen a las bombillas. La punta se enciende con ellas.
+- Ventanas que se abren (brisa, copos, cortinas) y claro de luna o de farol que entra con la sala a oscuras.
+- Gato negro que pasea (`motor/gatoNegro.ts`), libros que se abren (`libro.ts`), regalos con foto (`regalo.ts`), perchero nuevo, gorro con las manos, sentarse animado.
+
 ## 2. Cambios de arquitectura
 
 - **Voxelizador por volúmenes** (`lib/arbol/voxel/rejilla.ts`, `formas.ts`): cada modelo se describe en unidades reales y se muestrea; desaparecen `afinar()`, los mapas de píxeles extruidos y el medio vóxel de desplazamiento.

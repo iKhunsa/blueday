@@ -183,21 +183,46 @@ export function cascanueces() {
   };
 }
 
-/** Perchero con gorro, bufanda y abrigo, junto a la puerta. */
+/** Perchero de madera torneada de 1,75 m, con abrigo, bufanda y gorro. */
 export function perchero() {
-  const grupo = new Group().add(voxel(0.035, [
-    { f: elipsoide([0, 0.04, 0], [0.32, 0.06, 0.32]), c: "#43251f", m: "satinado" },
-    { f: tubo([[0, 0, 0], [0, 3.1, 0]], 0.055), c: "#5b3a26", m: "satinado" },
+  const madera: Parte["c"] = (x, y, z) => (ruido(Math.round(x * 40), Math.round(y * 9), Math.round(z * 40)) > 0.6 ? "#6e4432" : "#5b3a26");
+  const laton = (c: Vec3, r: number): Parte => ({ f: esfera(c, r), c: "#c6a15b", m: "metal" });
+  const pano: Parte["c"] = (x, y, z) => (ruido(Math.round(x * 26), Math.round(y * 26), Math.round(z * 26)) > 0.62 ? "#27405a" : "#2d4a68");
+  const lana: Parte["c"] = (_x, y) => (Math.floor(y * 14) % 2 ? "#a3232b" : "#e4d5b8");
+  const grupo = new Group().add(voxel(0.022, [
+    // Cuatro patas curvas y fuste torneado.
     ...[0, 1, 2, 3].map((i): Parte => {
-      const a = (i * Math.PI) / 2 + 0.5;
-      return { f: capsula([0, 2.9, 0], [Math.sin(a) * 0.3, 3.08, Math.cos(a) * 0.3], 0.035), c: "#c6a15b", m: "metal" };
+      const a = (i * Math.PI) / 2 + 0.78, s = Math.sin(a), c = Math.cos(a);
+      return { f: tubo([[0, 0.34, 0], [s * 0.18, 0.2, c * 0.18], [s * 0.36, 0.05, c * 0.36], [s * 0.42, 0.04, c * 0.42]], 0.038), c: madera, m: "satinado" };
     }),
-    { f: tubo([[0.14, 2.9, 0.26], [0.18, 1.65, 0.3]], (t) => 0.14 + t * 0.14), c: "#2d4658", m: "tela" },
-    { f: tubo([[-0.26, 3.0, 0.1], [-0.3, 2.2, 0.18]], 0.06), c: (_x, y) => (Math.floor(y * 9) % 2 ? "#a3232b" : "#e4d5b8"), m: "tela" },
+    { f: tubo([[0, 0.25, 0], [0, 3.02, 0]], 0.05), c: madera, m: "satinado" },
+    ...[0.34, 0.5, 1.5, 2.55, 2.96].map((y): Parte => ({ f: toro([0, y, 0], 0.052, 0.024, "y"), c: "#6e4432", m: "satinado" })),
+    laton([0, 3.1, 0], 0.085),
+    // Ganchos curvos con bolita.
+    ...[0, 1, 2, 3].flatMap((i): Parte[] => {
+      const a = (i * Math.PI) / 2, s = Math.sin(a), c = Math.cos(a);
+      return [
+        { f: tubo([[0, 2.74, 0], [s * 0.2, 2.7, c * 0.2], [s * 0.3, 2.82, c * 0.3]], 0.026), c: "#c6a15b", m: "metal" },
+        laton([s * 0.3, 2.84, c * 0.3], 0.042),
+      ];
+    }),
+    // Abrigo colgado por el cuello en el gancho de la izquierda.
+    { f: capsula([-0.31, 2.7, -0.02], [-0.33, 2.5, -0.02], 0.09, 0.19), c: pano, m: "tela" },
+    { f: tubo([[-0.33, 2.52, -0.02], [-0.36, 1.45, -0.02]], (t) => 0.19 + t * 0.07), c: pano, m: "tela" },
+    { f: capsula([-0.45, 2.48, 0.04], [-0.55, 1.68, 0.08], 0.075, 0.062), c: pano, m: "tela" },
+    { f: toro([-0.55, 1.66, 0.08], 0.05, 0.022, "y"), c: "#e4d5b8", m: "tela" },
+    ...[-1, 1].map((s): Parte => ({ f: capsula([-0.31 + s * 0.1, 2.56, 0.14], [-0.33, 2.2, 0.19], 0.032), c: "#1f3350", m: "tela" })),
+    ...[2.08, 1.88, 1.68].map((y) => laton([-0.34, y, 0.21], 0.028)),
+    bloque([-0.21, 1.72, 0.2], [0.07, 0.012, 0.02], "#1f3350"),
+    // Bufanda a rayas sobre el gancho de la derecha, con flecos.
+    { f: tubo([[0.33, 2.86, 0.04], [0.36, 2.4, 0.08], [0.33, 1.86, 0.1]], 0.055), c: lana, m: "tela" },
+    { f: tubo([[0.32, 2.86, -0.04], [0.3, 2.5, -0.1], [0.31, 2.14, -0.11]], 0.05), c: lana, m: "tela" },
+    ...[-0.035, 0, 0.035].map((d): Parte => ({ f: capsula([0.33 + d, 1.86, 0.1], [0.33 + d * 1.6, 1.74, 0.1], 0.012), c: "#e4d5b8", m: "tela" })),
   ]));
+  // El gorro cuelga del gancho de delante, a la altura de la mano.
   const sombrero = gorro();
-  sombrero.position.set(0.02, 3.08, -0.04);
-  sombrero.scale.setScalar(1.3);
+  sombrero.position.set(0, 2.66, 0.34);
+  sombrero.rotation.z = 0.22;
   grupo.add(sombrero);
   grupo.userData.accion = "perchero";
   return { grupo, gorro: sombrero };

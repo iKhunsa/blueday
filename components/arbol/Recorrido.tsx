@@ -8,8 +8,9 @@ import { crearCaminante, crearMotor, girarVista, levantarse, saltar, type Motor 
 import {
   aterrizaje, casetera, chimenea, estaCallado, golpecito, interruptorClic, paso, porDistancia, ronroneo, salto,
   sentarse, silenciar, sorbo,
-  brillo, cascabeles, crac, estallido, jojojo, lena, madera, marcha, tallar, tela,
+  brillo, brisa, cascabeles, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
 } from "@/lib/arbol/sonido";
+import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS, type Animacion } from "@/lib/arbol/animacion";
 import CuadroFoto from "./CuadroFoto";
 import PapaNoel from "./PapaNoel";
 import { acercarRadio, pausarRadio, silenciarRadio } from "@/lib/arbol/radio";
@@ -55,6 +56,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   const [sentado, setSentado] = useState(false);
   const [cuadro, setCuadro] = useState<string | null>(null);
   const [noel, setNoel] = useState(false);
+  const [regalo, setRegalo] = useState<string | null>(null);
   const [tercera, setTercera] = useState(false);
   const [sonido, setSonido] = useState(() => !estaCallado());
   const quieto = useRef(false);
@@ -66,6 +68,8 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     dialogo.current?.showModal();
     const nuevo = crearMotor(lienzo.current!, caminante);
     nuevo.conTalla(tallar);
+    nuevo.conPagina(pagina);
+    nuevo.conRegalo(estallido);
     setMotor(nuevo);
     return nuevo.destruir;
   }, [caminante]);
@@ -80,7 +84,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   }, [motor, puesta, estado]);
 
   // Con un panel abierto se pierden los "soltar tecla": sin esto seguiría andando solo.
-  const detenido = pausado || radio || noel || cuadro !== null || fotoAbierta !== null;
+  const detenido = pausado || radio || noel || regalo !== null || cuadro !== null || fotoAbierta !== null;
   useEffect(() => {
     quieto.current = detenido;
     if (detenido) caminante.pasos.clear();
@@ -118,6 +122,23 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       fuego.parar();
     };
   }, [pausado, caminante]);
+
+  // Con alguna ventana abierta entra la brisa, más fuerte cuanto más cerca.
+  const abiertas = estado.config.ventanas ?? 0;
+  useEffect(() => {
+    if (!abiertas || pausado) return;
+    const viento = brisa();
+    const donde: [number, number][] = [[-2.85, -2.6], [-6.9, 1.2], [-6.9, 6.6]];
+    const ajustar = window.setInterval(() => {
+      const { x, z } = caminante.asiento ?? caminante.postura;
+      const cerca = Math.max(...donde.map(([vx, vz], i) => (abiertas & (1 << i) ? porDistancia(Math.hypot(x - vx, z - vz)) : 0)));
+      viento.volumen(0.05 + 0.2 * cerca);
+    }, 200);
+    return () => {
+      window.clearInterval(ajustar);
+      viento.parar();
+    };
+  }, [abiertas, pausado, caminante]);
 
   const brincar = () => {
     if (saltar(caminante)) salto();
@@ -197,7 +218,8 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     if (cosa === "radio") return setRadio(true);
     if (cosa === "sofa") {
       if (!motor!.sentarse(e.clientX, e.clientY)) return setAviso("Acércate un poco más");
-      sentarse();
+      // Suena al tocar el cojín, no al pulsar.
+      window.setTimeout(sentarse, 1300);
       setSentado(true);
       return;
     }
@@ -209,8 +231,10 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       if (cosa === "video") casetera();
       void motor!.usar(cosa).then(({ aviso: pista, cinta, hecho, cambio, cuadro: elegido }) => {
         if (pista) setAviso(pista);
+        if (hecho === "abrir" || hecho === "cerrar") setAviso(hecho === "abrir" ? "Que respire la casa" : "Ventana cerrada");
         if (cambio) {
-          interruptorClic();
+          if (hecho === "abrir" || hecho === "cerrar") madera();
+          else interruptorClic();
           alConfigurar(cambio);
         }
         if (elegido) {
@@ -219,8 +243,16 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
           window.setTimeout(() => setCuadro(elegido), 900);
         }
         if (hecho === "estrella") brillo();
-        if (hecho === "fuego") lena();
-        if (hecho === "perchero") tela();
+        if (hecho === "libro") {
+          madera();
+          window.setTimeout(pagina, 1700);
+        }
+        // Suena cuando el leño toca las brasas.
+        if (hecho === "fuego") window.setTimeout(lena, 1750);
+        if (hecho === "perchero") {
+          tela();
+          window.setTimeout(tela, 2600);
+        }
         if (hecho === "cascanueces") {
           marcha();
           window.setTimeout(crac, 560);
@@ -230,7 +262,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
             cascabeles();
             window.setTimeout(jojojo, 950);
           }
-          window.setTimeout(() => setNoel(true), cosa === "media" ? 2400 : 0);
+          window.setTimeout(() => setNoel(true), cosa === "media" ? 3200 : 0);
         }
         if (hecho === "gato") ronroneo();
         if (hecho === "taza") sorbo();
@@ -246,7 +278,11 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     const tipo = estado.items.find((i) => i.id === id)?.tipo;
     if (tipo && (REGALOS as readonly string[]).includes(tipo)) {
       const pista = motor!.abrirRegalo(id!);
-      if (pista === "¡Sorpresa!") estallido();
+      if (pista === "¡Sorpresa!") {
+        tela();
+        // Cuando ya se ha visto lo de dentro, se puede guardar otra foto.
+        window.setTimeout(() => setRegalo(id!), 4600);
+      }
       if (pista) setAviso(pista);
     }
   };
@@ -267,6 +303,32 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         💡 Luz
       </button>
       <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] right-4 flex flex-col items-end gap-2">
+        <details className="relative">
+          <summary className="boton-arbol list-none">✨ Luces del árbol</summary>
+          <div className="absolute bottom-0 right-full mr-2 flex w-56 flex-col gap-2 rounded-2xl border border-white/15 bg-[#040d24]/95 p-3 text-sm">
+            <button className="boton-arbol" aria-pressed={estado.config.encendido}
+              onClick={() => {
+                interruptorClic();
+                alConfigurar({ encendido: !estado.config.encendido });
+              }}>
+              {estado.config.encendido ? "Encendidas" : "Apagadas"}
+            </button>
+            <label className="flex flex-col gap-1">
+              Cómo alumbran
+              <select value={estado.config.animacion ?? "respiran"} onChange={(e) => alConfigurar({ animacion: e.target.value as Animacion })}
+                className="min-h-11 rounded-xl border border-white/20 bg-[#040d24] px-2">
+                {ANIMACIONES.map((a) => <option key={a} value={a}>{NOMBRES_ANIMACION[a]}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              Ritmo
+              <select value={estado.config.ritmo ?? 1} onChange={(e) => alConfigurar({ ritmo: Number(e.target.value) })}
+                className="min-h-11 rounded-xl border border-white/20 bg-[#040d24] px-2">
+                {RITMOS.map((v) => <option key={v} value={v}>{NOMBRES_RITMO[v]}</option>)}
+              </select>
+            </label>
+          </div>
+        </details>
         <button onClick={() => setSonido(!sonido)} aria-pressed={sonido} className="boton-arbol">{sonido ? "🔊" : "🔇"} Sonido del juego</button>
         <button onClick={brincar} className="boton-arbol">⤒ Saltar</button>
         <button className="boton-arbol" aria-pressed={tercera}
@@ -283,7 +345,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       <details className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] max-w-56 text-right text-xs">
         <summary className="boton-arbol list-none">Controles</summary>
         <div className="mt-2 flex flex-col gap-2 rounded-2xl border border-white/15 bg-[#040d24]/90 p-3 text-left">
-          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; salta con la barra espaciadora. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, la copa del árbol o el interruptor. Y mira las medias de la chimenea.</p>
+          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; salta con la barra espaciadora. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, los libros, las ventanas, la copa del árbol o el interruptor. Y mira las medias de la chimenea.</p>
           <label className="flex flex-col gap-1">
             Sensibilidad
             <input type="range" min="0.4" max="2" step="0.1" value={ajustes.sensibilidad}
@@ -320,8 +382,22 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         {aviso && <span className="rounded-full bg-black/65 px-4 py-2 text-sm">{aviso}</span>}
       </p>
 
+      {regalo !== null && (
+        <CuadroFoto
+          titulo="🎁 Dentro del regalo"
+          fotoId={estado.config.regalos?.[regalo]}
+          alGuardar={(fotoId) => {
+            const regalos = { ...estado.config.regalos };
+            if (fotoId) regalos[regalo] = fotoId;
+            else delete regalos[regalo];
+            alConfigurar({ regalos });
+          }}
+          alCerrar={() => setRegalo(null)}
+        />
+      )}
       {cuadro !== null && (
         <CuadroFoto
+          titulo="🖼️ Cuadro"
           fotoId={estado.config.cuadros?.[cuadro]}
           alGuardar={(fotoId) => {
             const cuadros = { ...estado.config.cuadros };

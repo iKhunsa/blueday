@@ -91,8 +91,8 @@ export function santa(): Group {
 export type Personaje = {
   grupo: Group;
   gorro: Group;
-  /** `paso` es la fase de la zancada; `sentado` dobla las piernas. */
-  animar: (paso: number, andando: boolean, sentado: boolean) => void;
+  /** `paso` es la fase de la zancada; `sentado` (0..1) dobla las piernas. */
+  animar: (paso: number, andando: boolean, sentado: number) => void;
 };
 
 /** Quien juega, de 1,70 m, para verse en tercera persona. */
@@ -139,11 +139,11 @@ export function personaje(): Personaje {
     grupo,
     gorro: sombrero,
     animar(paso, andando, sentado) {
-      const zancada = andando && !sentado ? Math.sin(paso) * 0.55 : 0;
-      piernas.forEach((p, i) => (p.rotation.x = sentado ? -Math.PI / 2 : zancada * (i ? -1 : 1)));
-      brazos.forEach((b, i) => (b.rotation.x = sentado ? -0.35 : zancada * (i ? 0.7 : -0.7)));
+      const zancada = andando ? Math.sin(paso) * 0.55 * (1 - sentado) : 0;
+      piernas.forEach((p, i) => (p.rotation.x = (-Math.PI / 2) * sentado + zancada * (i ? -1 : 1)));
+      brazos.forEach((b, i) => (b.rotation.x = -0.35 * sentado + zancada * (i ? 0.7 : -0.7)));
       // Sentado, la cadera baja hasta el cojín.
-      const bajada = sentado ? -0.4 : andando ? Math.abs(Math.cos(paso)) * 0.03 : 0;
+      const bajada = -0.4 * sentado + (andando ? Math.abs(Math.cos(paso)) * 0.03 : 0);
       alto.position.y = bajada;
       piernas.forEach((p) => (p.position.y = 1.42 + bajada));
     },
@@ -166,6 +166,7 @@ const TROZO = new BoxGeometry(0.035, 0.035, 0.008);
 const PAPELES = ["#d9443a", "#e8c15a", "#35a66e", "#4274c9", "#f2ead8"].map((color) => new MeshStandardMaterial({ color, roughness: 0.6 }));
 
 export const VIRUTA = new MeshStandardMaterial({ color: "#d9ad7a", roughness: 0.8 });
+export const VIRUTA_HOLLIN = new MeshStandardMaterial({ color: "#2b2420", roughness: 1 });
 
 /** Estallido de confeti. `animar` devuelve false cuando ya ha caído todo. */
 export function confeti(origen: Vector3, n = 90, material?: MeshStandardMaterial): { grupo: Group; animar: (t: number) => boolean } {
