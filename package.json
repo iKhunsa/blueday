@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "framer-motion": "^12.18.1",
     "next": "^15.3.4",
     "react": "^19.1.0",

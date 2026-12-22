@@ -10,3 +10,6 @@ next-env.d.ts
 
 # Poemas personales (no subir al repo público)
 content/*.pdf
+
+# Árbol de Navidad en desarrollo local (sin Blob)
+.arbol-local/

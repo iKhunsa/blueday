@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { FECHA_INICIO, TIMEZONE } from "@/lib/config";
 import { getNumeroDia } from "@/lib/fechas";
@@ -384,6 +385,7 @@ export default function FraseDelDia({
         className="aparecer-suave absolute bottom-8 flex flex-col items-center gap-2"
         style={{ animationDelay: "2.2s" }}
       >
+        {esNavidad && <Link href="/arbol" className="boton-arbol">🎄 Nuestro árbol</Link>}
         {vistaEnVivo ? (
           <button
             ref={botonVolverRef}
