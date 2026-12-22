@@ -55,14 +55,18 @@ export function campanita() {
   nota(base * 1.5, 0.05, 0.3, 0.05);
 }
 
-/** Reproduce una grabación de public/sonidos. */
-function grabacion(nombre: string, volumen: number) {
+/** Reproduce una grabación de public/sonidos; `velocidad` cambia también el tono. */
+function grabacion(nombre: string, volumen: number, retraso = 0, velocidad = 1) {
   const a = new Audio(`/sonidos/${nombre}.mp3`);
-  a.volume = volumen;
+  a.volume = Math.min(1, volumen);
   a.muted = callado;
+  a.preservesPitch = false;
+  a.playbackRate = velocidad;
   grabaciones.add(a);
   a.onended = a.onpause = () => void grabaciones.delete(a);
-  void a.play().catch(() => {});
+  const sonar = () => void a.play().catch(() => {});
+  if (retraso) window.setTimeout(sonar, retraso * 1000);
+  else sonar();
   return a;
 }
 
@@ -100,55 +104,22 @@ function ruidoSeco(corte: number, duracion: number, volumen: number, inicio = 0,
 }
 
 const entre = (a: number, b: number) => a + Math.random() * (b - a);
-let pie = 0;
+let ultimoPaso = 0;
 
-/**
- * Pisada en calcetines sobre madera: talón sordo, suela que roza y, de vez en
- * cuando, una tabla que cruje. Ninguna suena igual que la anterior.
- */
+/** Pisada sobre madera: una de seis grabaciones, nunca dos veces la misma seguida. */
 export function paso() {
-  pie = 1 - pie;
-  const fuerza = entre(0.7, 1.1);
-  ruidoSeco(entre(170, 260) + pie * 30, entre(0.1, 0.15), 0.11 * fuerza);
-  ruidoSeco(entre(700, 1300), entre(0.07, 0.12), 0.016 * fuerza, entre(0.035, 0.07), "bandpass");
-  if (Math.random() < 0.12) {
-    const tono = entre(150, 230);
-    nota(tono, 0.05, 0.16, 0.006, "triangle");
-    nota(tono * 1.07, 0.1, 0.14, 0.004, "triangle");
-  }
+  ultimoPaso = (ultimoPaso + 1 + Math.floor(Math.random() * 5)) % 6;
+  grabacion(`paso${ultimoPaso + 1}`, entre(0.16, 0.24), 0, entre(0.93, 1.07));
 }
 
-export const salto = () => ruidoSeco(800, 0.12, 0.05, 0, "bandpass");
+export const salto = () => void grabacion("cloth3", 0.18, 0, 1.1);
 export const aterrizaje = () => {
-  ruidoSeco(190, 0.2, 0.22);
-  ruidoSeco(900, 0.1, 0.03, 0.02, "bandpass");
+  grabacion("paso2", 0.5, 0, 0.75);
+  grabacion("paso5", 0.3, 0.06, 0.8);
 };
-/** Ruido filtrado que crece y se apaga sin ningún golpe: aire y tela. */
-function soplo(corte: number, ataque: number, duracion: number, volumen: number, inicio = 0, tipo: BiquadFilterType = "lowpass") {
-  const ctx = audio();
-  const bufer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duracion), ctx.sampleRate);
-  const datos = bufer.getChannelData(0);
-  for (let i = 0; i < datos.length; i++) datos[i] = Math.random() * 2 - 1;
-  const t = ctx.currentTime + inicio;
-  const fuente = ctx.createBufferSource(), filtro = ctx.createBiquadFilter(), ganancia = ctx.createGain();
-  fuente.buffer = bufer;
-  filtro.type = tipo;
-  filtro.frequency.setValueAtTime(corte * 1.6, t);
-  filtro.frequency.exponentialRampToValueAtTime(corte * 0.6, t + duracion);
-  ganancia.gain.setValueAtTime(0.0001, t);
-  ganancia.gain.linearRampToValueAtTime(volumen, t + ataque);
-  ganancia.gain.exponentialRampToValueAtTime(0.0001, t + duracion);
-  fuente.connect(filtro).connect(ganancia).connect(salida());
-  fuente.start(t);
-}
 
-/** Sentarse: el cojín que cede y suelta aire, el roce de la tela y un muelle lejano. */
-export const sentarse = () => {
-  soplo(340, 0.17, 0.85, 0.11);
-  soplo(2300, 0.09, 0.4, 0.012, 0.02, "bandpass");
-  soplo(1700, 0.06, 0.28, 0.009, 0.3, "bandpass");
-  chirrido(0.22, 130, 105, 0.3);
-};
+/** Sentarse: un cojín mullido que se hunde. */
+export const sentarse = () => void grabacion("sofa", 0.55);
 export const interruptorClic = () => ruidoSeco(3200, 0.04, 0.14);
 
 /** El casete entra: deslizamiento y dos golpes del mecanismo. */
@@ -158,9 +129,11 @@ export function casetera() {
   ruidoSeco(2600, 0.05, 0.14, 0.72);
 }
 
-/** Sorbo: unas burbujas que suben. */
+/** Sorbo corto y tragos: solo aire y líquido, sin notas. */
 export function sorbo() {
-  for (let i = 0; i < 9; i++) nota(230 + i * 34 + Math.random() * 60, 0.45 + i * 0.07, 0.07, 0.05, "triangle");
+  for (let i = 0; i < 7; i++) ruidoSeco(1100 + i * 140, 0.09, 0.05, i * 0.055, "bandpass");
+  ruidoSeco(320, 0.12, 0.09, 0.62);
+  ruidoSeco(300, 0.12, 0.07, 0.9);
 }
 
 export function golpecito() {
@@ -217,39 +190,12 @@ export function cascabeles() {
   for (let i = 0; i < 14; i++) nota(1600 + Math.random() * 900, i * 0.09, 0.14, 0.022);
 }
 
-/** La savia que se queja al calentarse: un chirrido fino que sube y tiembla. */
-function chirrido(inicio: number, desde: number, hasta: number, duracion: number) {
-  const ctx = audio();
-  const t = ctx.currentTime + inicio;
-  const voz = ctx.createOscillator(), temblor = ctx.createOscillator();
-  const alcance = ctx.createGain(), filtro = ctx.createBiquadFilter(), ganancia = ctx.createGain();
-  voz.type = "sawtooth";
-  voz.frequency.setValueAtTime(desde, t);
-  voz.frequency.linearRampToValueAtTime(hasta, t + duracion);
-  temblor.frequency.value = 27;
-  alcance.gain.value = desde * 0.06;
-  temblor.connect(alcance).connect(voz.frequency);
-  filtro.type = "bandpass";
-  filtro.frequency.value = hasta * 2;
-  filtro.Q.value = 6;
-  ganancia.gain.setValueAtTime(0.001, t);
-  ganancia.gain.exponentialRampToValueAtTime(0.05, t + duracion * 0.3);
-  ganancia.gain.exponentialRampToValueAtTime(0.001, t + duracion);
-  voz.connect(filtro).connect(ganancia).connect(salida());
-  for (const o of [voz, temblor]) {
-    o.start(t);
-    o.stop(t + duracion);
-  }
-}
-
-/** El leño cae al fuego: golpe, chirridos y chisporroteo que se apaga poco a poco. */
+/** El leño cae al fuego: golpe de madera, crujido y chisporroteo grabado. */
 export function lena() {
-  ruidoSeco(240, 0.22, 0.26);
-  chirrido(0.25, 620, 1050, 0.7);
-  chirrido(1.3, 880, 1400, 0.5);
-  chirrido(2.4, 540, 760, 0.6);
-  ruidoSeco(5200, 0.9, 0.025, 0.2, "bandpass");
-  for (let i = 0; i < 34; i++) ruidoSeco(2000 + Math.random() * 2500, 0.03, 0.1 * (1 - i / 40), 0.1 + i * 0.1 + Math.random() * 0.1, "bandpass");
+  grabacion("dropLeather", 0.4, 0, 0.7);
+  grabacion("creak2", 0.22, 0.25, 0.75);
+  grabacion("lena", 0.9, 0.35);
+  grabacion("lena", 0.45, 3.2, 0.92);
 }
 
 export function estallido() {
@@ -333,7 +279,6 @@ export const toctoc = () => [0, 0.22, 0.44].forEach((t) => {
 
 /** La puerta girando sobre sus bisagras. */
 export function rechinar() {
-  chirrido(0, 210, 330, 0.55);
-  chirrido(0.5, 300, 240, 0.4);
-  ruidoSeco(380, 0.12, 0.12, 0.9);
+  grabacion("creak1", 0.5, 0, 0.85);
+  grabacion("creak2", 0.35, 0.55, 0.9);
 }

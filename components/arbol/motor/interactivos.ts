@@ -57,6 +57,8 @@ export function taza() {
     v.material.opacity = nivel > 0.02 ? 0.22 * Math.sin(fase * Math.PI) : 0;
   });
   llenar(1);
+  // Cada taza recuerda cuántos sorbos le quedan.
+  grupo.userData.taza = { llenar, sorbos: 4, alto, radio: r };
   return { grupo, llenar, animar };
 }
 

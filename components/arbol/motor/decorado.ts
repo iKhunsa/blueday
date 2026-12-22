@@ -185,12 +185,17 @@ function sala(): Escenario3D {
     return g;
   };
   const chocolatada = taza();
+  const otraTaza = taza();
   const rincon = rinconTele();
   const aparato = radioSala();
   const estante = estanteria();
   estante.userData.accion = "libro";
   aparato.grupo.position.set(-0.1, 0.4 + 2 * 0.98, 0.1);
   estante.add(aparato.grupo);
+  // La segunda taza, en la balda de la radio.
+  otraTaza.grupo.position.set(0.41, 0.4 + 2 * 0.98, 0.2);
+  otraTaza.grupo.rotation.y = -0.5;
+  estante.add(otraTaza.grupo);
   /** Un sofá en el que sentarse: dónde quedan los ojos y hacia dónde se mira. */
   const asiento = (mueble: Group, x: number, z: number, rumbo: number) => {
     Object.assign(mueble.userData, { accion: "sofa", asiento: { x, z, rumbo } });
@@ -286,6 +291,7 @@ function sala(): Escenario3D {
       });
       soldado.animar();
       chocolatada.animar(t);
+      otraTaza.animar(t);
       rincon.animar(t);
       aparato.animar(t, leerRadio().sonando);
     },

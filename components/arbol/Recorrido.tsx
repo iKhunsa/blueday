@@ -284,7 +284,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     if (cosa === "sofa") {
       if (!motor!.sentarse(e.clientX, e.clientY)) return setAviso("Acércate un poco más");
       // Suena al tocar el cojín, no al pulsar.
-      window.setTimeout(sentarse, 1050);
+      window.setTimeout(sentarse, 1150);
       setSentado(true);
       return;
     }
@@ -344,7 +344,8 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
           window.setTimeout(() => setNoel(true), cosa === "media" ? 3200 : 0);
         }
         if (hecho === "gato") ronroneo();
-        if (hecho === "taza") sorbo();
+        // Suena cuando la taza llega a la boca.
+        if (hecho === "taza") window.setTimeout(sorbo, 3900);
         if (cosa!.startsWith("cinta")) golpecito();
         if (cinta !== undefined) {
           alMeterCinta(cinta as 0 | 1);

@@ -687,25 +687,6 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   };
   let enMano: number | null = null;
   let ocupado = false;
-  let sorbos = 4;
-
-  async function beber() {
-    const { grupo, llenar } = fondo!.taza!;
-    coger(grupo);
-    await mover(grupo, new Vector3(0.03, -0.24, -0.55), inclinado(0.15, -0.3), 0.55);
-    await esperar(350);
-    await mover(grupo, new Vector3(0, -0.17, -0.44), inclinado(0.95), 0.5);
-    sorbos--;
-    llenar(sorbos / 4);
-    await esperar(900);
-    await mover(grupo, new Vector3(0.03, -0.24, -0.55), inclinado(0.15, -0.3), 0.45);
-    await devolver(grupo);
-    // La siguiente vez que se vacíe, ya estará servida otra.
-    if (!sorbos) {
-      await esperar(1500);
-      llenar((sorbos = 4) / 4);
-    }
-  }
 
   /**
    * Usa lo que se tocó. `aviso` es la pista para quien juega; `cinta`, el casete
@@ -718,6 +699,10 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     if (lejos) return { aviso: "Acércate un poco más" };
     const config = vista!.estado.config;
 
+    if (accion === "taza") {
+      const quedaban = beber(objetoTocado!);
+      return { hecho: "taza", aviso: quedaban <= 1 ? "Te acabaste la chocolatada" : "Mmm, chocolatada caliente" };
+    }
     if (accion === "gato") {
       // Cualquiera de los dos: el que se tocó, esté donde esté.
       const gato = objetoTocado!;
@@ -788,10 +773,6 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
     ocupado = true;
     try {
-      if (accion === "taza") {
-        void beber().finally(() => (ocupado = false));
-        return { hecho: "taza", aviso: sorbos === 1 ? "Te acabaste la chocolatada" : "Mmm, chocolatada caliente" };
-      }
       if (accion.startsWith("cinta")) {
         const n = Number(accion.slice(5));
         if (enMano !== null) await devolver(rincon.cintas[enMano]);
@@ -822,7 +803,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       cinta.quaternion.copy(home.giro);
       return { cinta: n };
     } finally {
-      if (accion !== "taza") ocupado = false;
+      ocupado = false;
     }
   }
 
@@ -1277,6 +1258,56 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   }
   let alRecibirVisita: (() => void) | null = null;
   const conVisita = (recibir: () => void) => void (alRecibirVisita = recibir);
+
+  /**
+   * Las manos cogen la taza, se sopla, se bebe echando la cabeza atrás y se
+   * deja donde estaba.
+   */
+  function beber(taza: Object3D) {
+    const datos = taza.userData.taza as { llenar: (n: number) => void; sorbos: number; alto: number; radio: number };
+    const casa = taza.parent!;
+    const [posCasa, giroCasa] = [taza.position.clone(), taza.quaternion.clone()];
+    escena.attach(taza);
+    const [desde, giro] = [taza.position.clone(), taza.quaternion.clone()];
+    const centro = desde.clone().setY(desde.y + datos.alto);
+    // En la mesita se mira desde arriba; en la estantería, casi de frente.
+    const enAlto = desde.y > 1.6;
+    const ojo = asomarse(centro, enAlto ? 1.05 : 0.95, enAlto ? 0.35 : 0.95, enAlto ? new Vector3(-1, 0, 0) : undefined);
+    const antes = datos.sorbos;
+    actuar({
+      dura: 7.4, centro, ojo,
+      paso(t) {
+        const subir = suavizar((t - 1.5) / 1) * suavizar((6.3 - t) / 1);
+        const aLaBoca = suavizar((t - 3.2) / 0.8) * suavizar((5.6 - t) / 0.6);
+        // Al beber se echa un poco la cabeza atrás.
+        camara.rotateX(0.2 * aLaBoca);
+        camara.updateMatrixWorld();
+        const soplo = t > 2.5 && t < 3.2 ? Math.sin((t - 2.5) * 9) * 0.008 : 0;
+        const enMano_ = camara.localToWorld(new Vector3(0, -0.29 + 0.08 * aLaBoca + soplo, -0.66 + 0.1 * aLaBoca));
+        const girada = camara.quaternion.clone().multiply(inclinado(0.12 + 0.85 * aLaBoca, -0.12 * (1 - aLaBoca)));
+        taza.position.lerpVectors(desde, enMano_, subir);
+        taza.position.y += Math.sin(Math.PI * subir) * 0.07;
+        taza.quaternion.slerpQuaternions(giro, girada, subir);
+        if (antes > 0) datos.llenar((antes - suavizar((t - 3.9) / 1.3)) / 4);
+        taza.updateMatrixWorld(true);
+        const cerca = suavizar((t - 0.6) / 0.8) * suavizar((7.3 - t) / 0.8);
+        const lado = new Vector3(datos.radio + 0.05, datos.alto * 0.45, 0);
+        manoJugador!.mover(taza.localToWorld(lado.clone()), cerca, false);
+        // La izquierda abraza la taza cuando ya está en alto.
+        manoIzquierda!.mover(taza.localToWorld(lado.setX(-datos.radio - 0.02)), cerca * suavizar((t - 1.7) / 0.6) * suavizar((6.1 - t) / 0.5), false);
+      },
+      fin() {
+        casa.add(taza);
+        taza.position.copy(posCasa);
+        taza.quaternion.copy(giroCasa);
+        datos.sorbos = Math.max(0, antes - 1);
+        datos.llenar(datos.sorbos / 4);
+        // Vacía: al rato ya hay otra servida.
+        if (!datos.sorbos) window.setTimeout(() => datos.llenar((datos.sorbos = 4) / 4), 2500);
+      },
+    });
+    return antes;
+  }
 
   /**
    * Las manos levantan la tapa de un regalo del árbol y de dentro sube su foto

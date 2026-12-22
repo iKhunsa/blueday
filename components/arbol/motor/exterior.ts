@@ -15,7 +15,7 @@ import { geometria } from "./malla";
 /** Paredes con ventana: la del fondo (z) y la izquierda (x). */
 const MURO_FONDO = -2.7, MURO_LADO = -7;
 const SUELO = -0.12;
-const HORIZONTE = "#2b3f66", CENIT = "#060d22";
+const HORIZONTE = "#131f3a", CENIT = "#02050f";
 const LUNA = new Vector3(-0.35, 0.75, 0.55).normalize();
 
 /** Faroles, casas y abeto: posición (xyz) y alcance (w) de su luz cálida. */
@@ -48,7 +48,7 @@ conColor.onBeforeCompile = (shader) => {
         float cerca = max(0.0, 1.0 - distance(vMundo, lamparas[i].xyz) / lamparas[i].w);
         calor += cerca * cerca;
       }
-      diffuseColor.rgb = diffuseColor.rgb * (1.0 + calor * vec3(3.0, 1.6, 0.45)) + calor * vec3(0.03, 0.016, 0.004);`);
+      diffuseColor.rgb = diffuseColor.rgb * (1.0 + calor * vec3(3.6, 2.0, 0.55)) + calor * vec3(0.012, 0.006, 0.001);`);
 };
 
 /** Luz de luna pintada en los vértices; los vóxeles `luz` quedan encendidos. */
@@ -56,7 +56,7 @@ function deNoche(geo: BufferGeometry): BufferGeometry {
   const color = geo.getAttribute("color"), normal = geo.getAttribute("normal"), acabado = geo.getAttribute("acabado");
   const n = new Vector3();
   for (let i = 0; i < color.count; i++) {
-    const k = acabado && acabado.getZ(i) > 0.5 ? 1.3 : 0.2 + 0.3 * Math.max(0, n.fromBufferAttribute(normal, i).dot(LUNA));
+    const k = acabado && acabado.getZ(i) > 0.5 ? 1.35 : 0.055 + 0.1 * Math.max(0, n.fromBufferAttribute(normal, i).dot(LUNA));
     // La noche enfría: menos rojo, más azul.
     const frio = k > 1.2 ? [1, 1, 1] : [0.78, 0.95, 1.35];
     color.setXYZ(i, color.getX(i) * k * frio[0], color.getY(i) * k * frio[1], color.getZ(i) * k * frio[2]);
@@ -77,7 +77,7 @@ type Sitio = { p: Vec3; e?: Vec3 | number; giro?: number; niebla?: number };
 /** Muchas copias de un modelo; `niebla` (0..1) las funde con la noche. */
 function copias(geo: BufferGeometry, sitios: Sitio[]): InstancedMesh {
   const salida = new InstancedMesh(geo, conColor, sitios.length);
-  const lejos = new Color("#7f9ccf"), tinte = new Color();
+  const lejos = new Color("#5a75ab"), tinte = new Color();
   sitios.forEach(({ p, e = 1, giro = 0, niebla = 0 }, i) => {
     const [ex, ey, ez] = typeof e === "number" ? [e, e, e] : e;
     salida.setMatrixAt(i, new Matrix4().makeRotationY(giro).scale(new Vector3(ex, ey, ez)).setPosition(...p));
@@ -379,7 +379,7 @@ function cupula(): Mesh {
 
 function llanura(): Mesh {
   const geo = new CylinderGeometry(258, 258, 0.1, 64).translate(0, SUELO - 0.08, 0);
-  const color = new Color("#2e3d63");
+  const color = new Color("#141d33");
   const n = geo.getAttribute("position").count;
   geo.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n }, () => color.toArray()).flat(), 3));
   return new Mesh(geo, conColor);
@@ -473,7 +473,7 @@ function calle(): Group {
     copias(losa(), losas),
     copias(cerca(), vallas),
     copias(farol(), FAROLES.map((p) => ({ p, giro: p[0] < -10 ? Math.PI / 2 : 0 }))),
-    halos(bombillas, bombillas.map(() => new Color("#ffb860")), 0.75, 0.3),
+    halos(bombillas, bombillas.map(() => new Color("#ffb860")), 0.95, 0.4),
     uno(buzon(), [camino(-13) - 2.1, SUELO, -13], 0.4),
   );
 }

@@ -192,7 +192,7 @@ export const HUECO = { ancho: 1.7, alto: 2.2 };
  */
 export function ventana(): { grupo: Group; abrir: (cuanto: number, t: number) => void } {
   const marco = liso("#be9974", { roughness: 0.6 });
-  const nieve = liso("#e6eef7", { emissive: "#44546b", roughness: 0.6 });
+  const nieve = liso("#8fa0bd", { emissive: "#0d1422", roughness: 0.6 });
   const vidrio = new MeshStandardMaterial({ color: "#9fc0e8", roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.08, depthWrite: false });
   /** Una hoja, con la bisagra en el eje Y; `lado` -1 izquierda, 1 derecha. */
   const hoja = (lado: number) => {

@@ -8,3 +8,11 @@
 | musica/cozy-fireplace.mp3 | Purrple Cat - Cozy Fireplace.ogg | CC BY 4.0 (Purrple Cat) |
 
 Convertidos a MP3. El resto de efectos se generan en el navegador.
+
+## OpenGameArt (CC0)
+
+| Archivo | Original | Autor |
+|---|---|---|
+| paso1–6, cloth1, cloth3, creak1–3, dropLeather | 50 RPG sound effects | Kenney |
+| lena.mp3 | Fire Crackling (fire-1) | AntumDeluge |
+| sofa.mp3 | mezcla de cloth1 y cloth3, ralentizados y filtrados | Kenney |
