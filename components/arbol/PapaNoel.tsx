@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { urlFoto } from "@/lib/arbol/imagen";
+import FotoAmpliable from "./FotoAmpliable";
 import SubirFoto from "./SubirFoto";
 
 type Props = { fotoId?: string; alElegirFoto: (fotoId: string) => void; alCerrar: () => void };
@@ -19,7 +20,7 @@ export default function PapaNoel({ fotoId, alElegirFoto, alCerrar }: Props) {
       <figure className="mx-auto mt-4 w-56 rotate-[-3deg] rounded-sm bg-[#fdfaf3] p-3 pb-8 shadow-2xl">
         {fotoId
           // Entera, sin recortar, sea vertical u horizontal.
-          ? <img src={urlFoto(fotoId)} alt="El regalo de Papá Noel" className="max-h-[42dvh] w-full object-contain" />
+          ? <FotoAmpliable src={urlFoto(fotoId)} alt="El regalo de Papá Noel" className="max-h-[42dvh] w-full object-contain" />
           : <div className="grid aspect-square w-full place-items-center bg-[#e9e2d4] text-sm text-[#6b5a48]">Aquí irá tu foto</div>}
       </figure>
       <div className="mt-4 flex flex-col gap-2">
