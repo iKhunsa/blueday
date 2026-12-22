@@ -19,6 +19,17 @@ En producción sigue la versión SVG anterior.
 | 41 materiales en la sala, 268 en la escena | **Reducidos** (ver rendimiento) |
 | `PCFSoftShadowMap` eliminado | **Corregido:** `PCFShadowMap` |
 
+## Anclaje físico (segunda iteración)
+
+Sustituye a la colocación por silueta descrita más abajo.
+
+- `lib/arbol/anclajes.ts`: los anclajes salen de la **cara inferior de vóxeles reales** del follaje, con aire debajo; índice espacial para buscarlos.
+- `lib/arbol/colocacion.ts`: se elige la rama válida más cercana a donde se toca; el hilo cae **en vertical**; se comprueba el hueco contra el follaje y contra los demás adornos, y se esquivan las tiras sin impedirlo. Fotos sujetas con pinza, lazos fijados a la rama.
+- La rama elegida se guarda en `r` (opcional). Lo guardado antes se sigue colocando, de forma determinista.
+- Vista previa al arrastrar, con marca verde o roja. Depuración en desarrollo: `/arbol?depurar`.
+- Pruebas: `colocacion.test.ts` (19 pruebas en total, todas correctas).
+- Límites: las guirnaldas y luces siguen el mapa de radios del follaje y no anclajes de rama; los regalos no comprueban choques entre sí; las ramitas horizontales se eliminaron.
+
 ## 2. Cambios de arquitectura
 
 - **Voxelizador por volúmenes** (`lib/arbol/voxel/rejilla.ts`, `formas.ts`): cada modelo se describe en unidades reales y se muestrea; desaparecen `afinar()`, los mapas de píxeles extruidos y el medio vóxel de desplazamiento.

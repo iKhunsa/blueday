@@ -87,7 +87,8 @@ export function useGestos(estado: Estado, motor: Motor | null, dibujando: boolea
     if (actual.modo === "dibujar") {
       if (actual.puntos.length > 2) acciones.alDibujar(colgar(actual.puntos), actual.lado);
     } else if (actual.modo === "mover") {
-      if (actual.destino) acciones.alMover(actual.destino);
+      // Se guarda la rama que mostraba la vista previa.
+      if (actual.destino) acciones.alMover({ ...actual.destino, r: motor.ramaDe(actual.destino.id) });
       else acciones.alTocarPieza(actual.pieza);
     } else if (actual.modo === "tocar") {
       // Un barrido vertical no es un toque.

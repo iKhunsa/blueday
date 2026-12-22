@@ -2,11 +2,13 @@
 // así se pinta, se guarda y se deshace igual, sea cual sea.
 import {
   CLASICOS, CONFIG_INICIAL, ESFERAS, GUIRNALDAS, LUCES, PUNTAS, REGALOS,
-  type Estado, type Operacion, type Punto, type Trazo,
+  type Estado, type Item, type Operacion, type Pieza, type Punto, type Trazo,
 } from "./estado.ts";
+import { anclajesDe, type Anclaje } from "./anclajes.ts";
+import { colocar, colocarTodas, cuelga, fichaDe } from "./colocacion.ts";
 import { escalaDe, medioAncho, puntoDeColgado } from "./geometria.ts";
 import { alLienzo } from "./superficie.ts";
-import { follaje, type Anclaje } from "./voxel/follaje.ts";
+import { follaje } from "./voxel/follaje.ts";
 
 export const MEZCLA = "mezcla";
 
@@ -16,17 +18,22 @@ const elegir = <T>(lista: readonly T[], azar: Azar): T => lista[Math.floor(azar(
 const entre = (min: number, max: number, azar: Azar) => min + azar() * (max - min);
 const gradosDe = (rad: number) => (Math.round((rad * 180) / Math.PI) + 360) % 360;
 
-const poner = (tipo: string, x: number, y: number, a: number): Operacion => ({
-  t: "poner",
-  coleccion: "items",
-  valor: { id: nuevoId(), tipo, x, y, a },
-});
+const poner = (valor: Item): Operacion => ({ t: "poner", coleccion: "items", valor });
+
+/** Guarda la rama en la que queda, esquivando lo que ya hay. */
+export function enSuRama<P extends Pieza>(estado: Estado, pieza: P): P {
+  if (!cuelga(pieza)) return pieza;
+  const resto = [...estado.items, ...estado.fotos].filter((p) => p.id !== pieza.id);
+  const ocupadas = [...colocarTodas(resto, estado.config).values()].map((c) => c.volumen);
+  const { anclaje } = colocar({ ...pieza, r: undefined }, estado.config, ocupadas);
+  return { ...pieza, r: anclaje.id };
+}
 
 /** `lado` es la cara del árbol que se está mirando, en grados. */
 export function colgarPieza(estado: Estado, elegida: string, punto: Punto, lado = 0, azar: Azar = Math.random): Operacion[] {
   const tipo = elegida === MEZCLA ? elegir(ESFERAS, azar) : elegida;
   const [x, y] = puntoDeColgado(tipo, punto, escalaDe(estado.config));
-  return [poner(tipo, x, y, lado)];
+  return [poner(enSuRama(estado, { id: nuevoId(), tipo, x, y, a: lado }))];
 }
 
 export const nuevoTrazo = (clase: Trazo["clase"], estilo: string, puntos: Punto[], a = 0): Operacion => ({
@@ -84,9 +91,9 @@ export const empezarDeNuevo = (estado: Estado): Operacion[] => [
   { t: "config", cambios: { ...CONFIG_INICIAL, escena: estado.config.escena } },
 ];
 
-/** Elige ramas repartidas: ninguna a menos de `separacion` de otra elegida. */
+/** Ramas repartidas, exteriores y con aire debajo. */
 function ramasSeparadas(anclajes: Anclaje[], cuantas: number, separacion: number, azar: Azar): Anclaje[] {
-  const libres = [...anclajes];
+  const libres = anclajes.filter((r) => r.fondo < 0.08 && r.libre >= 0.2);
   const elegidas: Anclaje[] = [];
   while (libres.length && elegidas.length < cuantas) {
     const [rama] = libres.splice(Math.floor(azar() * libres.length), 1);
@@ -99,18 +106,21 @@ function ramasSeparadas(anclajes: Anclaje[], cuantas: number, separacion: number
 /** Árbol vacío: lo decora entero, por los 360°. Si ya tiene cosas, añade unas cuantas. */
 export function sorprender(estado: Estado, azar: Azar = Math.random): Operacion[] {
   const vacio = !estado.items.length && !estado.trazos.length;
-  const { anclajes, cima } = follaje(estado.config);
-  const utiles = anclajes.filter((r) => r.pos[1] < cima - 0.45);
+  const { cima } = follaje(estado.config);
+  const utiles = anclajesDe(estado.config).lista.filter((r) => r.pos[1] < cima - 0.45);
   const colgarEn = (ramas: Anclaje[], tipos: readonly string[]) =>
     ramas.map((rama, i) => {
-      // Vista de frente desde su propia cara: queda en el centro, con su altura.
-      const y = alLienzo([0, rama.pos[1], 1], estado.config)[1];
       // Alternar el catálogo barajado equilibra los colores.
-      return poner(tipos[(i * 5 + Math.floor(azar() * 2)) % tipos.length], 300, Math.round(y), gradosDe(Math.atan2(rama.pos[0], rama.pos[2])));
+      const tipo = tipos[(i * 5 + Math.floor(azar() * 2)) % tipos.length];
+      const id = nuevoId();
+      // (x, y) describen dónde queda el cuerpo: bajo la rama, de frente a su cara.
+      const alto = fichaDe({ id, tipo, x: 300, y: 350 }).alto;
+      const y = alLienzo([0, rama.pos[1] - alto / 2, 1], estado.config)[1];
+      return poner({ id, tipo, x: 300, y: Math.round(y), a: gradosDe(rama.angulo), r: rama.id });
     });
 
   if (!vacio) return colgarEn(ramasSeparadas(utiles, 6, 0.4, azar), ESFERAS);
-  const ramas = ramasSeparadas(utiles, 46, 0.42, azar);
+  const ramas = ramasSeparadas(utiles, 46, 0.4, azar);
   return [
     ...envolverArbol("luz", elegir(LUCES, azar), "espiral", 5),
     ...envolverArbol("guirnalda", elegir(GUIRNALDAS, azar), "espiral", 3),

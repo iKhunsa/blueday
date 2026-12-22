@@ -1,8 +1,8 @@
 // Renderizador: cámara, luz, calidad y actualización incremental de la escena.
 import {
   ACESFilmicToneMapping, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, InstancedMesh, Mesh,
-  Object3D, PCFShadowMap, PerspectiveCamera, Plane, PMREMGenerator, PointLight, Raycaster, Scene, SRGBColorSpace,
-  Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
+  MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Plane, PMREMGenerator, PointLight, Ray, Raycaster, Scene,
+  SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -10,13 +10,16 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { andar, mirar, type Paso, type Postura } from "@/lib/arbol/caminar";
+import { colocar, cuelga, type Bola, type Colocacion } from "@/lib/arbol/colocacion";
 import type { Estado, Pieza, Punto, Trazo } from "@/lib/arbol/estado";
 import { alLienzo } from "@/lib/arbol/superficie";
+import { trayectoria } from "@/lib/arbol/trayectorias";
 import { follaje } from "@/lib/arbol/voxel/follaje";
 import { ALTURA_OJOS } from "@/lib/arbol/unidades";
 import { arbol } from "./arbol3d";
 import { liberar, pieza, punta, tramo, type Objeto } from "./colgantes";
 import { escenario, type Escenario3D } from "./decorado";
+import { capaDepuracion, depurando } from "./depurar";
 import { MATERIAL_ELEGIDO, MATERIAL_VOXEL } from "./malla";
 
 export type Vista = {
@@ -81,6 +84,7 @@ function resaltar(objeto: Object3D, activo: boolean) {
 /** Con `caminante` la cámara es en primera persona; sin él, la fija del editor. */
 export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, calidad: Calidad = calidadGuardada()) {
   const perfil = PERFILES[calidad];
+  const depurar = depurando();
   const render = new WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: "high-performance" });
   render.setPixelRatio(Math.min(window.devicePixelRatio, perfil.dpr));
   render.outputColorSpace = SRGBColorSpace;
@@ -131,6 +135,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   const colgado = new Group();
   escena.add(cielo, sol, relleno, contraluz, ...resplandor, ...lamparas, decorado, colgado);
 
+
   let composicion: EffectComposer | null = null;
   if (perfil.bloom) {
     composicion = new EffectComposer(render, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
@@ -153,7 +158,16 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   let pendiente = true;
   let balanceo = 0;
   // Lo colgado, por identificador: solo se rehace lo que cambia.
-  const objetos = new Map<string, { firma: string; objeto: Objeto }>();
+  const objetos = new Map<string, { firma: string; objeto: Objeto; colocacion?: Colocacion }>();
+  // Marca de la rama en la que caerá lo que se arrastra: verde si cabe, roja si no.
+  const marca = new Mesh(new TorusGeometry(0.06, 0.008, 8, 24), new MeshBasicMaterial({ color: "#7dffa8", depthTest: false }));
+  marca.renderOrder = 3;
+  marca.visible = false;
+  colgado.add(marca);
+  let depuracion: Group | null = null;
+  let ultimoRayo: Ray | null = null;
+  /** Posición a la que se desliza lo que se está arrastrando. */
+  let destino: { grupo: Object3D; pos: Vector3 } | null = null;
 
   const pintar = () => (composicion ? composicion.render() : render.render(escena, camara));
 
@@ -182,6 +196,8 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       camara.position.set(p.x, ALTURA_OJOS + Math.sin(balanceo) * 0.035, p.z);
       camara.rotation.set(p.cabeceo, p.rumbo, 0, "YXZ");
     }
+    // La vista previa se ajusta a la rama sin saltos.
+    if (destino) destino.grupo.position.lerp(destino.pos, quieto.matches ? 1 : Math.min(1, dt * 18));
     const reloj = quieto.matches ? 0 : t;
     fondo?.animar(reloj);
     objetos.forEach(({ objeto }) => objeto.animar?.(reloj));
@@ -254,21 +270,48 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
     const arbolDe = `${config.forma}${config.tamano}`;
     const vivos = new Set<string>();
-    const poner = (id: string, firma: string, crear: () => Objeto) => {
+    const poner = (id: string, firma: string, crear: () => Objeto, colocacion?: Colocacion) => {
       vivos.add(id);
       if (objetos.get(id)?.firma !== firma) {
         quitar(id);
         const objeto = crear();
         colgado.add(objeto.grupo);
-        objetos.set(id, { firma, objeto });
+        objetos.set(id, { firma, objeto, colocacion });
         sombras = true;
       }
       resaltar(objetos.get(id)!.objeto.grupo, id === nueva.seleccion);
     };
 
+    const previaDe = nueva.arrastrada ? objetos.get(nueva.arrastrada.id)?.objeto.grupo.position.clone() : undefined;
+    marca.visible = false;
+    destino = null;
+    const ocupadas = (menos: string): Bola[] =>
+      [...objetos].filter(([id, o]) => id !== menos && o.colocacion).map(([, o]) => o.colocacion!.volumen);
+    // Puntos de las tiras, para esquivarlas. Solo se calculan si algo busca sitio.
+    let puntosDeTiras: [number, number, number][] | null = null;
+    const guias = () =>
+      (puntosDeTiras ??= trazos.flatMap((t) =>
+        trayectoria(t.puntos, t.a ?? 0, config, 0.05, 0.09)
+          .filter((_, i) => i % 10 === 0)
+          .map((p): [number, number, number] => [p.x, p.y, p.z]),
+      ));
     for (const original of [...items, ...fotos]) {
-      const dato = nueva.arrastrada?.id === original.id ? nueva.arrastrada : original;
-      poner(dato.id, arbolDe + JSON.stringify(dato), () => pieza(dato, config));
+      const arrastrando = nueva.arrastrada?.id === original.id;
+      // Mientras se arrastra se busca rama de nuevo, sin atarse a la anterior.
+      const dato = arrastrando ? { ...nueva.arrastrada!, r: undefined } : original;
+      const firma = arbolDe + JSON.stringify(dato);
+      let colocacion = objetos.get(dato.id)?.colocacion;
+      if (objetos.get(dato.id)?.firma !== firma) colocacion = cuelga(dato) ? colocar(dato, config, ocupadas(dato.id), guias()) : undefined;
+      poner(dato.id, firma, () => pieza(dato, config, colocacion), colocacion);
+      if (arrastrando && colocacion) {
+        const grupo = objetos.get(dato.id)!.objeto.grupo;
+        destino = { grupo, pos: new Vector3(...colocacion.anclaje.pos) };
+        if (previaDe) grupo.position.copy(previaDe);
+        marca.position.set(...colocacion.anclaje.pos);
+        marca.rotation.set(Math.PI / 2, 0, 0);
+        marca.material.color.set(colocacion.valido ? "#7dffa8" : "#ff6b6b");
+        marca.visible = true;
+      }
     }
     for (const dato of trazos) {
       poner(dato.id, arbolDe + config.encendido + dato.estilo + dato.a + dato.puntos.length + dato.puntos[0], () => tramo(dato, config, config.encendido));
@@ -292,6 +335,11 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     for (const id of [...objetos.keys()]) if (!vivos.has(id)) {
       quitar(id);
       sombras = true;
+    }
+    if (depurar) {
+      if (depuracion) colgado.remove(depuracion);
+      const colocaciones = [...objetos.values()].flatMap((o) => (o.colocacion ? [o.colocacion] : []));
+      colgado.add((depuracion = capaDepuracion(config, colocaciones, ultimoRayo)));
     }
     colgado.rotation.y = torno;
     if (sombras) render.shadowMap.needsUpdate = true;
@@ -325,6 +373,8 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     const caja = lienzo.getBoundingClientRect();
     puntero.set(((clientX - caja.left) / caja.width) * 2 - 1, -((clientY - caja.top) / caja.height) * 2 + 1);
     rayo.setFromCamera(puntero, camara);
+    // En el espacio del árbol girado, para dibujarlo en depuración.
+    if (depurar) ultimoRayo = rayo.ray.clone().applyMatrix4(colgado.matrixWorld.clone().invert());
     const hoja = arbolActual && rayo.intersectObject(arbolActual.children[0])[0];
     // Lo que esté claramente detrás del follaje no se puede tocar.
     const tocados = rayo.intersectObjects(colgado.children, true).filter((t) => !hoja || t.distance < hoja.distance + 0.25);
@@ -387,7 +437,9 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     render.dispose();
   }
 
-  return { actualizar, localizar, capturar, destruir, girar, acercar, lado, info: () => render.info };
+  const ramaDe = (id: string) => objetos.get(id)?.colocacion?.anclaje.id;
+
+  return { actualizar, localizar, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
 }
 
 export type Motor = ReturnType<typeof crearMotor>;

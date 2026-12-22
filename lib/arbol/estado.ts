@@ -29,10 +29,10 @@ export const ESCENAS = ["sala", "noche"] as const;
 export const LIMITES = { items: 300, trazos: 60, fotos: 40, puntos: 400, texto: 80, operaciones: 500 } as const;
 
 export type Punto = [number, number];
-export type Item = { id: string; tipo: string; x: number; y: number; giro?: number; a?: number };
+export type Item = { id: string; tipo: string; x: number; y: number; giro?: number; a?: number; r?: string };
 /** `a` es el lado del árbol, en grados alrededor del tronco (0 = frente). */
 export type Trazo = { id: string; clase: "guirnalda" | "luz"; estilo: string; puntos: Punto[]; a?: number };
-export type Foto = { id: string; fotoId: string; texto: string; x: number; y: number; giro: number; a?: number };
+export type Foto = { id: string; fotoId: string; texto: string; x: number; y: number; giro: number; a?: number; r?: string };
 
 export type Config = {
   forma: (typeof FORMAS)[number];
@@ -116,15 +116,17 @@ function validarValor(coleccion: Coleccion, v: unknown): Item | Trazo | Foto | n
   if (!esObjeto(v) || !esId(v.id)) return null;
   const { id } = v;
   const lado = esNumero(v.a) ? { a: v.a } : {};
+  // Rama elegida: opcional, los datos anteriores no la tienen.
+  const rama = typeof v.r === "string" && esId(v.r) ? { r: v.r } : {};
   if (coleccion === "items") {
     if (!esUno(TIPOS_ITEM, v.tipo) || !esNumero(v.x) || !esNumero(v.y)) return null;
     const giro = esNumero(v.giro) ? { giro: v.giro } : {};
-    return { id, tipo: v.tipo, x: v.x, y: v.y, ...giro, ...lado };
+    return { id, tipo: v.tipo, x: v.x, y: v.y, ...giro, ...lado, ...rama };
   }
   if (coleccion === "fotos") {
     if (!esId(v.fotoId) || typeof v.texto !== "string") return null;
     if (!esNumero(v.x) || !esNumero(v.y) || !esNumero(v.giro)) return null;
-    return { id, fotoId: v.fotoId, texto: v.texto.slice(0, LIMITES.texto), x: v.x, y: v.y, giro: v.giro, ...lado };
+    return { id, fotoId: v.fotoId, texto: v.texto.slice(0, LIMITES.texto), x: v.x, y: v.y, giro: v.giro, ...lado, ...rama };
   }
   const { clase, estilo, puntos } = v;
   if (clase !== "guirnalda" && clase !== "luz") return null;

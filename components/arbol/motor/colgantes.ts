@@ -7,7 +7,8 @@ import {
 import { esFoto, type Config, type Foto, type Pieza, type Trazo } from "@/lib/arbol/estado";
 import { enSuelo } from "@/lib/arbol/geometria";
 import { urlFoto } from "@/lib/arbol/imagen";
-import { mundoX, radianes, sobreElArbol } from "@/lib/arbol/superficie";
+import type { Colocacion } from "@/lib/arbol/colocacion";
+import { mundoX, radianes } from "@/lib/arbol/superficie";
 import { repartirEnLinea, trayectoria, type Puesto } from "@/lib/arbol/trayectorias";
 import { follaje } from "@/lib/arbol/voxel/follaje";
 import { GUIRNALDA_MODELOS } from "@/lib/arbol/voxel/guirnaldas";
@@ -21,10 +22,9 @@ export type Objeto = { grupo: Group; animar?: (t: number) => void };
 const AGARRE = new BoxGeometry(1, 1, 1);
 const AGARRE_MATERIAL = new MeshBasicMaterial({ visible: false });
 const CUBITO = new BoxGeometry(1, 1, 1);
-const RAMITA = new MeshStandardMaterial({ color: "#3a271c", roughness: 0.9 });
 const HILO = new MeshStandardMaterial({ color: "#d8c79c", roughness: 0.5 });
 
-/** Segmento recto entre dos puntos (hilos, ramitas). */
+/** Segmento recto entre dos puntos. */
 function segmento(a: Vector3, b: Vector3, grosor: number, material: MeshStandardMaterial) {
   const m = new Mesh(CUBITO, material);
   m.position.addVectors(a, b).multiplyScalar(0.5);
@@ -48,38 +48,28 @@ export function colocarModelo(tipo: string, talla: "p" | "m" | "g" = "m") {
 }
 
 /**
- * Cuelga un grupo (anclaje en su origen) de la rama que hay en (x, y): queda por
- * fuera del follaje que taparía el cuerpo y unido a la rama por una ramita y un hilo.
+ * Monta un objeto en su rama. El origen del grupo es el anclaje: el hilo baja en
+ * vertical desde él y el objeto cuelga del extremo, así no puede quedar suelto.
  */
-function colgar(grupo: Group, dato: Pieza, alto: number, ancho: number, config: Config) {
-  const { pos, angulo, altura: centro } = sobreElArbol([dato.x, dato.y], dato.a ?? 0, config);
-  // (x, y) es donde se tocó: ahí queda el centro del adorno, y el gancho arriba.
-  const altura = centro + alto / 2;
-  const { radio } = follaje(config);
-  let maximo = 0;
-  for (let h = 0; h <= alto; h += 0.07) maximo = Math.max(maximo, radio(altura - h, angulo));
-  const enRama = Math.hypot(pos[0], pos[2]);
-  // El cuerpo se hunde un poco: las agujas lo tapan apenas, como en un árbol real.
-  const fuera = Math.max(enRama, maximo + ancho * 0.28);
-  const dir = new Vector3(Math.sin(angulo), 0, Math.cos(angulo));
-  const gancho = dir.clone().multiplyScalar(fuera).setY(altura);
-  const rama = dir.clone().multiplyScalar(enRama - 0.04).setY(altura + 0.035);
-
-  grupo.position.copy(gancho);
-  grupo.rotation.set(0, angulo, -radianes(dato.giro ?? 0), "YXZ");
-  const soporte = new Group().add(grupo);
-  soporte.userData.centro = gancho.clone().setY(centro);
-  if (fuera - enRama > 0.02) soporte.add(segmento(rama, gancho.clone().setY(altura + 0.012), 0.012, RAMITA));
-  soporte.add(segmento(gancho.clone().setY(altura + 0.012), gancho.clone().setY(altura - 0.008), 0.004, HILO));
-  return soporte;
+function montar(figura: Group, colocacion: Colocacion, giro: number): Group {
+  const { anclaje, enganche, angulo, sujecion, hilo } = colocacion;
+  const grupo = new Group();
+  grupo.position.set(...anclaje.pos);
+  figura.position.set(enganche[0] - anclaje.pos[0], enganche[1] - anclaje.pos[1], enganche[2] - anclaje.pos[2]);
+  figura.rotation.set(0, angulo, -radianes(giro), "YXZ");
+  grupo.add(figura);
+  if (sujecion === "colgante") {
+    // Entra un poco en la rama y llega hasta dentro de la anilla.
+    grupo.add(segmento(new Vector3(0, 0.02, 0), new Vector3(0, -hilo - 0.012, 0), 0.005, HILO));
+  }
+  grupo.userData.centro = new Vector3(...colocacion.volumen.centro).sub(grupo.position);
+  grupo.userData.valido = colocacion.valido;
+  return grupo;
 }
 
-export function pieza(dato: Pieza, config: Config): Objeto {
+export function pieza(dato: Pieza, config: Config, colocacion?: Colocacion): Objeto {
   let grupo: Group;
-  if (esFoto(dato)) {
-    const foto = polaroid(dato);
-    grupo = colgar(foto, dato, 0.46, 0.34, config);
-  } else if (enSuelo(dato.tipo)) {
+  if (!esFoto(dato) && enSuelo(dato.tipo)) {
     // En el suelo, fuera de las ramas bajas y repartido alrededor según su lado.
     const { grupo: regalo, tamano } = colocarModelo(dato.tipo);
     const { base, radio } = follaje(config);
@@ -88,15 +78,14 @@ export function pieza(dato: Pieza, config: Config): Objeto {
     for (let a = 0; a < 6.28; a += 0.4) borde = Math.max(borde, radio(base + 0.15, a));
     const libre = borde * 0.82 + Math.max(tamano.x, tamano.z) / 2;
     const fondo = Math.abs(x) < libre ? Math.sqrt(libre * libre - x * x) : 0;
-    regalo.position.set(x, follaje(config).base > 1 && Math.hypot(x, fondo) < 1.2 ? 0.8 : 0.008, Math.max(fondo, 1 + (dato.y - 560) / 100));
+    regalo.position.set(x, base > 1 && Math.hypot(x, fondo) < 1.2 ? 0.8 : 0.008, Math.max(fondo, 1 + (dato.y - 560) / 100));
     regalo.rotation.y = radianes(dato.giro ?? 0);
     grupo = new Group().add(regalo);
     grupo.rotation.y = radianes(dato.a ?? 0);
     grupo.userData.centro = regalo.position.clone().setY(regalo.position.y + tamano.y / 2);
   } else {
-    const talla = tallaDe(dato.id, dato.y);
-    const { grupo: modelo, tamano } = colocarModelo(dato.tipo, talla);
-    grupo = colgar(modelo, dato, tamano.y, Math.max(tamano.x, tamano.z), config);
+    const figura = esFoto(dato) ? polaroid(dato) : colocarModelo(dato.tipo, tallaDe(dato.id, dato.y)).grupo;
+    grupo = montar(figura, colocacion!, dato.giro ?? 0);
   }
   grupo.userData.pieza = dato.id;
   return { grupo };
@@ -151,19 +140,18 @@ const CARA = new PlaneGeometry(0.325, 0.386);
 const PINZA = new BoxGeometry(0.045, 0.085, 0.04);
 const PINZA_MATERIAL = new MeshStandardMaterial({ color: "#c6a15b", roughness: 0.35, metalness: 0.8 });
 
-/** Cuelga de su pinza: el origen es el punto de sujeción. */
+/** Sujeta con su pinza: el origen es el punto de la rama. */
 function polaroid(foto: Foto): Group {
   const carton = new Mesh(CARTON, CARTON_MATERIAL);
   carton.castShadow = true;
   // Sin iluminación: la foto conserva sus colores aunque se oscurezca la sala.
   const cara = new Mesh(CARA, new MeshBasicMaterial({ map: retrato(foto), toneMapped: false }));
   cara.position.z = 0.01;
-  carton.position.y = cara.position.y = -0.26;
+  // La pinza muerde la rama (origen) y el borde superior de la foto.
+  carton.position.y = cara.position.y = -0.255;
   const pinza = new Mesh(PINZA, PINZA_MATERIAL);
-  pinza.position.set(0, -0.06, 0.012);
-  const grupo = new Group().add(carton, cara, pinza);
-  grupo.add(segmento(new Vector3(0, 0, 0), new Vector3(0, -0.04, 0.012), 0.004, HILO));
-  return grupo;
+  pinza.position.set(0, -0.025, 0.014);
+  return new Group().add(carton, cara, pinza);
 }
 
 // ---- guirnaldas y luces ----
