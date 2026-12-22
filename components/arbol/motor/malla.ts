@@ -3,7 +3,7 @@
 // viaja en cada vértice: un solo material para todo lo voxel.
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial } from "three";
 import { LUZ_ARBOL } from "./luzArbol";
-import { clave, type Material, type Rejilla, type Voxel } from "@/lib/arbol/voxel/rejilla";
+import { clave, type Material, type Rejilla } from "@/lib/arbol/voxel/rejilla";
 
 /** rugosidad, metalidad, emisión */
 const ACABADOS: Record<Material, [number, number, number]> = {
@@ -81,37 +81,49 @@ const CARAS: [number, 1 | -1, number, number][] = [
 
 type Cara = { u: number; v: number; c: string; m: Material; ao: number[]; llave: string | null };
 
+/** Cuánto suma a la clave avanzar un vóxel en cada eje: el vecino es una suma. */
+const PASO = [clave(1, 0, 0), clave(0, 1, 0), clave(0, 0, 1)].map((k) => k - clave(0, 0, 0));
+
 export function geometria({ celdas, lado }: Rejilla): BufferGeometry {
+  // Este bucle domina la carga de la escena: sin listas temporales por cara.
   const posiciones: number[] = [], normales: number[] = [], colores: number[] = [], acabados: number[] = [], indices: number[] = [];
-  const color = new Color();
-  const hay = (p: number[]) => (celdas.has(clave(p[0], p[1], p[2])) ? 1 : 0);
   const voxeles = [...celdas.values()];
-  const coord = (v: Voxel) => [v.x, v.y, v.z];
+  const claves = voxeles.map((v) => clave(v.x, v.y, v.z));
+  const llenas = new Set(claves);
+  const tintas = new Map<string, Color>();
+  const tinta = (c: string) => {
+    let color = tintas.get(c);
+    if (!color) tintas.set(c, (color = new Color(c)));
+    return color;
+  };
+  const p = [0, 0, 0], normal = [0, 0, 0];
 
   for (const [n, s, ejeU, ejeV] of CARAS) {
+    const dn = s * PASO[n], du = PASO[ejeU], dv = PASO[ejeV];
     // Caras visibles en esta dirección, agrupadas por plano.
     const planos = new Map<number, Map<number, Cara>>();
-    for (const vox of voxeles) {
-      const p = coord(vox);
-      const fuera = [...p];
-      fuera[n] += s;
-      if (hay(fuera)) continue;
-      const ao = ESQUINAS.map(([a, b]) => {
-        const l1 = [...fuera], l2 = [...fuera], esq = [...fuera];
-        l1[ejeU] += a * 2 - 1;
-        l2[ejeV] += b * 2 - 1;
-        esq[ejeU] += a * 2 - 1;
-        esq[ejeV] += b * 2 - 1;
-        const x = hay(l1), y = hay(l2);
-        return x && y ? 0 : 3 - x - y - hay(esq);
-      });
+    for (let i = 0; i < voxeles.length; i++) {
+      const fuera = claves[i] + dn;
+      if (llenas.has(fuera)) continue;
+      const vox = voxeles[i];
+      const ao = [0, 0, 0, 0];
+      for (let e = 0; e < 4; e++) {
+        const u = ESQUINAS[e][0] ? du : -du, v = ESQUINAS[e][1] ? dv : -dv;
+        const x = llenas.has(fuera + u), y = llenas.has(fuera + v);
+        ao[e] = x && y ? 0 : 3 - Number(x) - Number(y) - Number(llenas.has(fuera + u + v));
+      }
       // Solo se funden caras de sombra uniforme: así el degradado no se deforma.
-      const llave = ao.every((v) => v === ao[0]) ? `${vox.c}|${vox.m}|${ao[0]}` : null;
+      const llave = ao[0] === ao[1] && ao[0] === ao[2] && ao[0] === ao[3] ? `${vox.c}|${vox.m}|${ao[0]}` : null;
+      p[0] = vox.x;
+      p[1] = vox.y;
+      p[2] = vox.z;
       let plano = planos.get(p[n]);
       if (!plano) planos.set(p[n], (plano = new Map()));
       plano.set(p[ejeU] + 4096 * p[ejeV], { u: p[ejeU], v: p[ejeV], c: vox.c, m: vox.m, ao, llave });
     }
 
+    normal[0] = normal[1] = normal[2] = 0;
+    normal[n] = s;
     for (const [nivel, plano] of planos) {
       const orden = [...plano.values()].sort((a, b) => a.v - b.v || a.u - b.u);
       for (const cara of orden) {
@@ -130,23 +142,20 @@ export function geometria({ celdas, lado }: Rejilla): BufferGeometry {
             for (let j = 0; j < alto; j++) plano.delete(cara.u + i + 4096 * (cara.v + j));
         }
         const inicio = posiciones.length / 3;
-        color.set(cara.c);
-        ESQUINAS.forEach(([a, b], i) => {
-          const p = [0, 0, 0];
+        const color = tinta(cara.c), acabado = ACABADOS[cara.m];
+        for (let e = 0; e < 4; e++) {
           p[n] = (nivel + s * 0.5) * lado;
-          p[ejeU] = (cara.u - 0.5 + a * ancho) * lado;
-          p[ejeV] = (cara.v - 0.5 + b * alto) * lado;
-          posiciones.push(...p);
-          const normal = [0, 0, 0];
-          normal[n] = s;
-          normales.push(...normal);
-          const k = SOMBRA_ESQUINA[cara.ao[i]];
+          p[ejeU] = (cara.u - 0.5 + ESQUINAS[e][0] * ancho) * lado;
+          p[ejeV] = (cara.v - 0.5 + ESQUINAS[e][1] * alto) * lado;
+          posiciones.push(p[0], p[1], p[2]);
+          normales.push(normal[0], normal[1], normal[2]);
+          const k = SOMBRA_ESQUINA[cara.ao[e]];
           colores.push(color.r * k, color.g * k, color.b * k);
-          acabados.push(...ACABADOS[cara.m]);
-        });
+          acabados.push(acabado[0], acabado[1], acabado[2]);
+        }
         // La diagonal se gira según la sombra para que no se vea "doblada".
-        const q = cara.ao[0] + cara.ao[2] > cara.ao[1] + cara.ao[3] ? [0, 1, 2, 0, 2, 3] : [1, 2, 3, 1, 3, 0];
-        for (const i of q) indices.push(inicio + i);
+        if (cara.ao[0] + cara.ao[2] > cara.ao[1] + cara.ao[3]) indices.push(inicio, inicio + 1, inicio + 2, inicio, inicio + 2, inicio + 3);
+        else indices.push(inicio + 1, inicio + 2, inicio + 3, inicio + 1, inicio + 3, inicio);
       }
     }
   }

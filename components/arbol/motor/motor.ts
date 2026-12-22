@@ -54,9 +54,15 @@ const PERFILES: Record<Calidad, { dpr: number; sombra: number; bloom: boolean; r
   alta: { dpr: 1.75, sombra: 2048, bloom: true, reflejos: true, fps: 60 },
 };
 
+let porProcesador: boolean | undefined;
+/** El navegador dibuja el 3D con el procesador: aceleración apagada o sin controlador. */
+export const sinTarjeta = () =>
+  (porProcesador ??= !document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true }));
+
 export const calidadGuardada = (): Calidad => {
   const v = localStorage.getItem("arbol-calidad");
-  return v === "baja" || v === "alta" ? v : "media";
+  if (v === "baja" || v === "media" || v === "alta") return v;
+  return sinTarjeta() ? "baja" : "media";
 };
 
 const FORMATO = 600 / 720;

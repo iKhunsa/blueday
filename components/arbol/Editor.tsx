@@ -18,7 +18,7 @@ import { brillo, campanita, golpecito, melodia } from "@/lib/arbol/sonido";
 import { NOMBRES_PIEZA } from "@/lib/arbol/voxel/modelos";
 import Escenario, { type ControlEscenario, type Seleccion } from "./Escenario";
 import Inventario, { ELECCION_INICIAL, Miniatura, PESTANAS, piezaDe, pincelDe, type Pestana } from "./Inventario";
-import { calidadGuardada, type Calidad } from "./motor/motor";
+import { calidadGuardada, sinTarjeta, type Calidad } from "./motor/motor";
 import VistaFoto from "./VistaFoto";
 
 const ICONOS: Record<Pestana, typeof Star> = {
@@ -61,6 +61,7 @@ export default function Editor(props: Props) {
   const [sonido, setSonido] = useState(true);
   const [musica, setMusica] = useState(false);
   const [calidad, setCalidad] = useState<Calidad>(calidadGuardada);
+  const [lento] = useState(sinTarjeta);
   const [disfrutar, setDisfrutar] = useState(false);
   // En pantallas pequeñas el inventario empieza plegado para dejar ver el árbol.
   const [panel, setPanel] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
@@ -235,6 +236,11 @@ export default function Editor(props: Props) {
           <button type="button" className="boton boton-principal en-cartel no-imprimir" onClick={props.alPelicula}>
             <Clapperboard size={16} />En la tele: «{props.enCartel}» · Ver aquí
           </button>
+        )}
+        {lento && !disfrutar && (
+          <p role="status" className="aviso-lento no-imprimir">
+            Este navegador no está usando la tarjeta gráfica. Activa la «aceleración de gráficos» en sus ajustes y reinícialo para que vaya fluido.
+          </p>
         )}
         {disfrutar && (
           <button type="button" className="boton volver-a-decorar" onClick={() => setDisfrutar(false)}><X size={16} />Volver a decorar</button>
