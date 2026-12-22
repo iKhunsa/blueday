@@ -1,7 +1,7 @@
 // El regalo que se abre es el mismo modelo voxel que está bajo el árbol: se le
 // separa la tapa (con su lazo) y se ahueca la base. Dentro va su foto o un
 // detalle. El origen es el centro de la base.
-import { Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector3 } from "three";
+import { Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector3 } from "three";
 import { urlFoto } from "@/lib/arbol/imagen";
 import { modeloDe } from "@/lib/arbol/voxel/modelos";
 import { clave, type Rejilla, type Voxel } from "@/lib/arbol/voxel/rejilla";
@@ -59,10 +59,21 @@ export function cajaRegalo(tipo: string, fotoId?: string) {
   // Lo que sale: una Polaroid con la foto, o un adorno de recuerdo.
   const sorpresa = new Group();
   if (fotoId) {
-    const cartulina = new Mesh(new PlaneGeometry(0.34, 0.4), new MeshStandardMaterial({ color: "#f6f1e6", roughness: 0.7 }));
-    const textura = new TextureLoader().load(urlFoto(fotoId));
+    // La Polaroid toma la forma de la foto: una vertical no se estira.
+    const cartulina = new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: "#f6f1e6", roughness: 0.7 }));
+    // Sin sombreado, como las páginas de los libros: se ve aun con la sala a oscuras.
+    const imagen = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: "#e6e0d4" }));
+    const encajar = (ancho: number, alto: number) => {
+      imagen.scale.set(ancho, alto, 1);
+      cartulina.scale.set(ancho + 0.04, alto + 0.1, 1);
+    };
+    encajar(0.3, 0.3);
+    const textura = new TextureLoader().load(urlFoto(fotoId), ({ image }) => {
+      const forma = (image as HTMLImageElement).width / (image as HTMLImageElement).height;
+      encajar(Math.min(0.42, 0.46 * forma), Math.min(0.46, 0.42 / forma));
+    });
     textura.colorSpace = SRGBColorSpace;
-    const imagen = new Mesh(new PlaneGeometry(0.3, 0.3), new MeshStandardMaterial({ map: textura, roughness: 0.6 }));
+    imagen.material.map = textura;
     imagen.position.set(0, 0.03, 0.003);
     sorpresa.add(cartulina, imagen);
   } else {

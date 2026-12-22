@@ -1724,7 +1724,8 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     const donde = limites.getCenter(new Vector3()).setY(limites.min.y);
     if (Math.hypot(donde.x - ojos.x, donde.z - ojos.z) > 4.8) return "Acércate un poco más";
     const tipo = vista.estado.items.find((i) => i.id === id)?.tipo ?? "regalo-rojo";
-    const caja = cajaRegalo(tipo, vista.estado.config.regalos?.[id]);
+    // Sin foto propia, dentro va la misma que trae Papá Noel.
+    const caja = cajaRegalo(tipo, vista.estado.config.regalos?.[id] || vista.estado.config.regalo);
     caja.grupo.position.copy(donde);
     escena.add(caja.grupo);
     original.visible = false;
