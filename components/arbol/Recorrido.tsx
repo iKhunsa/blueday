@@ -573,7 +573,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         <CuadroFoto
           titulo="🎁 Dentro del regalo"
           fotoId={estado.config.regalos?.[regalo] || estado.config.regalo}
-          fija={!estado.config.regalos?.[regalo]}
+          fija={!estado.config.regalos?.[regalo] && Boolean(estado.config.regalo)}
           alGuardar={(fotoId) => {
             const regalos = { ...estado.config.regalos };
             if (fotoId) regalos[regalo] = fotoId;

@@ -23,7 +23,8 @@ export default function PapaNoel({ fotoId, alElegirFoto, alCerrar }: Props) {
           : <div className="grid aspect-square w-full place-items-center bg-[#e9e2d4] text-sm text-[#6b5a48]">Aquí irá tu foto</div>}
       </figure>
       <div className="mt-4 flex flex-col gap-2">
-        <SubirFoto texto={fotoId ? "Cambiar la foto del regalo" : "Poner la foto del regalo"} alSubir={alElegirFoto} />
+        {/* Una vez puesta, la foto ya no se cambia. */}
+        {!fotoId && <SubirFoto texto="Poner la foto del regalo" alSubir={alElegirFoto} />}
         <button className="boton-arbol" onClick={() => dialogo.current?.close()}>Gracias, Papá Noel</button>
       </div>
     </dialog>

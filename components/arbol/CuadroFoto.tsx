@@ -7,7 +7,7 @@ import SubirFoto from "./SubirFoto";
 type Props = {
   titulo: string;
   fotoId?: string;
-  /** La foto viene dada: se puede cambiar, pero no quitar. */
+  /** La foto viene dada: solo se mira. */
   fija?: boolean;
   alGuardar: (fotoId: string) => void;
   alCerrar: () => void;
@@ -24,7 +24,7 @@ export default function CuadroFoto({ titulo, fotoId, fija, alGuardar, alCerrar }
       <h2 id="titulo-cuadro" className="text-lg font-semibold">{titulo}</h2>
       {fotoId && <img src={urlFoto(fotoId)} alt={titulo} className="mt-3 max-h-[50dvh] w-full rounded-xl object-contain" />}
       <div className="mt-4 flex flex-col gap-2">
-        <SubirFoto texto={fotoId ? "Cambiar foto" : "Subir una foto"} alSubir={alGuardar} />
+        {!fija && <SubirFoto texto={fotoId ? "Cambiar foto" : "Subir una foto"} alSubir={alGuardar} />}
         {fotoId && !fija && <button className="boton-arbol" onClick={() => alGuardar("")}>Quitar foto</button>}
         <button className="boton-arbol" onClick={() => dialogo.current?.close()}>Cerrar</button>
       </div>
