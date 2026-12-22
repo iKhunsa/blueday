@@ -1208,7 +1208,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
    */
   function recibirVisita() {
     const visita = vecino!;
-    const obsequio = cajaRegalo(Math.random() < 0.5 ? "regalo-rojo" : "regalo-azul", 0.46, 0.34);
+    const obsequio = cajaRegalo(Math.random() < 0.5 ? "regalo-rojo" : "regalo-morado");
     escena.add(obsequio.grupo);
     const centro = new Vector3(3.2, 2.3, 10.9);
     let entregado = false;
@@ -1249,7 +1249,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       },
       fin() {
         escena.remove(obsequio.grupo);
-        liberar(obsequio.grupo);
+        obsequio.soltar();
         visita.grupo.visible = false;
         visita.brazos[1].rotation.z = 0;
         fondo!.puerta!(0);
@@ -1322,14 +1322,14 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     const donde = limites.getCenter(new Vector3()).setY(limites.min.y);
     if (Math.hypot(donde.x - ojos.x, donde.z - ojos.z) > 4.8) return "Acércate un poco más";
     const tipo = vista.estado.items.find((i) => i.id === id)?.tipo ?? "regalo-rojo";
-    const talla = limites.getSize(new Vector3());
-    const caja = cajaRegalo(tipo, Math.max(0.28, Math.min(talla.x, talla.z) * 0.9), Math.max(0.22, talla.y * 0.7), vista.estado.config.regalos?.[id]);
+    const caja = cajaRegalo(tipo, vista.estado.config.regalos?.[id]);
     caja.grupo.position.copy(donde);
     escena.add(caja.grupo);
     original.visible = false;
     const centro = donde.clone().setY(donde.y + caja.alto);
     const ojo = asomarse(centro, 1.0, 0.85);
-    caja.grupo.rotation.y = Math.atan2(ojo.x - donde.x, ojo.z - donde.z);
+    // Girado igual que el que estaba bajo el árbol.
+    original.children[0]?.getWorldQuaternion(caja.grupo.quaternion);
     let abierto = false;
     actuar({
       dura: 5, centro: centro.clone().setY(centro.y + 0.18), ojo,
@@ -1351,7 +1351,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       },
       fin() {
         escena.remove(caja.grupo);
-        liberar(caja.grupo);
+        caja.soltar();
         original.visible = true;
       },
     });

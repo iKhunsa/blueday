@@ -15,7 +15,7 @@ import { geometria } from "./malla";
 /** Paredes con ventana: la del fondo (z) y la izquierda (x). */
 const MURO_FONDO = -2.7, MURO_LADO = -7;
 const SUELO = -0.12;
-const HORIZONTE = "#131f3a", CENIT = "#02050f";
+const HORIZONTE = "#0a1122", CENIT = "#010207";
 const LUNA = new Vector3(-0.35, 0.75, 0.55).normalize();
 
 /** Faroles, casas y abeto: posición (xyz) y alcance (w) de su luz cálida. */
@@ -48,7 +48,7 @@ conColor.onBeforeCompile = (shader) => {
         float cerca = max(0.0, 1.0 - distance(vMundo, lamparas[i].xyz) / lamparas[i].w);
         calor += cerca * cerca;
       }
-      diffuseColor.rgb = diffuseColor.rgb * (1.0 + calor * vec3(3.6, 2.0, 0.55)) + calor * vec3(0.012, 0.006, 0.001);`);
+      diffuseColor.rgb = diffuseColor.rgb * (1.0 + calor * vec3(4.2, 2.3, 0.6)) + calor * vec3(0.006, 0.003, 0.0005);`);
 };
 
 /** Luz de luna pintada en los vértices; los vóxeles `luz` quedan encendidos. */
@@ -56,7 +56,7 @@ function deNoche(geo: BufferGeometry): BufferGeometry {
   const color = geo.getAttribute("color"), normal = geo.getAttribute("normal"), acabado = geo.getAttribute("acabado");
   const n = new Vector3();
   for (let i = 0; i < color.count; i++) {
-    const k = acabado && acabado.getZ(i) > 0.5 ? 1.35 : 0.055 + 0.1 * Math.max(0, n.fromBufferAttribute(normal, i).dot(LUNA));
+    const k = acabado && acabado.getZ(i) > 0.5 ? 1.35 : 0.028 + 0.05 * Math.max(0, n.fromBufferAttribute(normal, i).dot(LUNA));
     // La noche enfría: menos rojo, más azul.
     const frio = k > 1.2 ? [1, 1, 1] : [0.78, 0.95, 1.35];
     color.setXYZ(i, color.getX(i) * k * frio[0], color.getY(i) * k * frio[1], color.getZ(i) * k * frio[2]);
@@ -379,7 +379,7 @@ function cupula(): Mesh {
 
 function llanura(): Mesh {
   const geo = new CylinderGeometry(258, 258, 0.1, 64).translate(0, SUELO - 0.08, 0);
-  const color = new Color("#141d33");
+  const color = new Color("#0b111f");
   const n = geo.getAttribute("position").count;
   geo.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n }, () => color.toArray()).flat(), 3));
   return new Mesh(geo, conColor);

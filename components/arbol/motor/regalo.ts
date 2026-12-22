@@ -1,45 +1,61 @@
-// El regalo que se abre: caja, tapa con lazo y, dentro, su foto o un detalle.
-// Ocupa el sitio del regalo del árbol mientras dura la animación.
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from "three";
+// El regalo que se abre es el mismo modelo voxel que está bajo el árbol: se le
+// separa la tapa (con su lazo) y se ahueca la base. Dentro va su foto o un
+// detalle. El origen es el centro de la base.
+import { Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from "three";
 import { urlFoto } from "@/lib/arbol/imagen";
+import { modeloDe } from "@/lib/arbol/voxel/modelos";
+import { clave, type Rejilla, type Voxel } from "@/lib/arbol/voxel/rejilla";
 import { colocarModelo } from "./colgantes";
+import { geometria, malla } from "./malla";
 
-/** Papel y cinta de cada regalo del catálogo. */
-const PAPEL: Record<string, [string, string]> = {
-  "regalo-rojo": ["#a3232b", "#e4d5b8"], "regalo-verde": ["#285a43", "#c6a15b"], "regalo-azul": ["#2d4658", "#e4d5b8"],
-  "regalo-dorado": ["#c6a15b", "#8a171d"], "regalo-rayas": ["#b3232b", "#f2ead8"], "regalo-morado": ["#4f2d5e", "#c6a15b"],
-  sombrerera: ["#7d5a86", "#e4d5b8"], bolsa: ["#8a6a42", "#a3232b"],
+/** A qué altura (de 0 a 1 del cuerpo) se separa la tapa; la bolsa ya está abierta. */
+const CORTE: Record<string, [altoCuerpo: number, corte: number]> = {
+  "regalo-rojo": [0.46, 0.8], "regalo-verde": [0.38, 0.8], "regalo-azul": [0.62, 0.8], "regalo-dorado": [0.24, 0.78],
+  "regalo-rayas": [0.28, 0.8], "regalo-morado": [0.3, 0.85], sombrerera: [0.34, 0.78], bolsa: [0.4, 2],
 };
+/** Grosor de las paredes, en vóxeles. */
+const PARED = 2;
 
-export function cajaRegalo(tipo: string, ancho: number, alto: number, fotoId?: string) {
-  const [color, cinta] = PAPEL[tipo] ?? PAPEL["regalo-rojo"];
-  const papel = new MeshStandardMaterial({ color, roughness: 0.55 });
-  const lazo = new MeshStandardMaterial({ color: cinta, roughness: 0.35, metalness: 0.2 });
-  const pieza = (w: number, h: number, d: number, m: MeshStandardMaterial, x = 0, y = 0, z = 0) => {
-    const caja = new Mesh(new BoxGeometry(w, h, d), m);
-    caja.position.set(x, y, z);
-    return caja;
-  };
-  const g = 0.02, mitad = ancho / 2;
-  const fondo = new Group().add(
-    pieza(ancho, g, ancho, papel, 0, g / 2),
-    ...[-1, 1].flatMap((s) => [
-      pieza(ancho, alto, g, papel, 0, alto / 2, s * (mitad - g / 2)),
-      pieza(g, alto, ancho, papel, s * (mitad - g / 2), alto / 2),
-      pieza(ancho * 0.18, alto, g / 2, lazo, 0, alto / 2, s * mitad),
-      pieza(g / 2, alto, ancho * 0.18, lazo, s * mitad, alto / 2),
-    ]),
+/** Quita el relleno de la base y oscurece lo que queda a la vista por dentro. */
+function ahuecar(celdas: Map<number, Voxel>): Map<number, Voxel> {
+  const hay = (x: number, y: number, z: number) => celdas.has(clave(x, y, z));
+  const dentro = (v: Voxel) =>
+    v.y > PARED && hay(v.x - PARED, v.y, v.z) && hay(v.x + PARED, v.y, v.z) && hay(v.x, v.y, v.z - PARED) && hay(v.x, v.y, v.z + PARED);
+  const huecos = new Set([...celdas].filter(([, v]) => dentro(v)).map(([k]) => k));
+  const oscuro = new Color();
+  return new Map(
+    [...celdas]
+      .filter(([k]) => !huecos.has(k))
+      .map(([k, v]) => {
+        const porDentro = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1]].some(([x, y, z]) => huecos.has(clave(v.x + x, v.y + y, v.z + z)));
+        return [k, porDentro ? { ...v, c: `#${oscuro.set(v.c).multiplyScalar(0.55).getHexString()}` } : v];
+      }),
   );
-  const tapa = new Group().add(
-    pieza(ancho * 1.08, alto * 0.18, ancho * 1.08, papel),
-    pieza(ancho * 1.09, alto * 0.19, ancho * 0.18, lazo),
-    pieza(ancho * 0.18, alto * 0.19, ancho * 1.09, lazo),
-    ...[-1, 1].map((s) => {
-      const hoja = pieza(ancho * 0.3, alto * 0.1, ancho * 0.14, lazo, s * ancho * 0.14, alto * 0.18);
-      hoja.rotation.z = s * 0.55;
-      return hoja;
-    }),
-  );
+}
+
+export function cajaRegalo(tipo: string, fotoId?: string) {
+  const { rejilla } = modeloDe(CORTE[tipo] ? tipo : "regalo-rojo");
+  const [altoCuerpo, corte] = CORTE[tipo] ?? CORTE["regalo-rojo"];
+  const { lado, celdas } = rejilla;
+  const altura = altoCuerpo * corte;
+  const arriba = new Map<number, Voxel>(), abajo = new Map<number, Voxel>();
+  let ancho = 0;
+  for (const [k, v] of celdas) {
+    (v.y * lado >= altura ? arriba : abajo).set(k, v);
+    ancho = Math.max(ancho, Math.abs(v.x) * lado * 2);
+  }
+  const pieza = (parte: Map<number, Voxel>) => malla(geometria({ lado, celdas: parte } satisfies Rejilla), false);
+  // El modelo apoya en el suelo con medio vóxel de desfase.
+  const base = pieza(corte > 1 ? abajo : ahuecar(abajo));
+  base.position.y = lado / 2;
+  const tapa = new Group();
+  const cubierta = arriba.size ? pieza(arriba) : null;
+  const bisagra = arriba.size ? altura : altoCuerpo;
+  if (cubierta) {
+    cubierta.position.y = lado / 2 - bisagra;
+    tapa.add(cubierta);
+  }
+
   // Lo que sale: una Polaroid con la foto, o un adorno de recuerdo.
   const sorpresa = new Group();
   if (fotoId) {
@@ -55,18 +71,19 @@ export function cajaRegalo(tipo: string, ancho: number, alto: number, fotoId?: s
     adorno.position.y = 0.15;
     sorpresa.add(adorno);
   }
-  const grupo = new Group().add(fondo, tapa, sorpresa);
+  const grupo = new Group().add(base, tapa, sorpresa);
   grupo.traverse((o) => (o.raycast = () => {}));
 
   /** `abierta` 0..1 aparta la tapa; `sube` 0..1 saca lo de dentro. */
   function abrir(abierta: number, sube: number) {
-    tapa.position.set(-abierta * ancho * 0.75, alto + Math.sin(abierta * Math.PI) * 0.28 - abierta * alto * 0.55, -abierta * ancho * 0.7);
-    tapa.rotation.z = abierta * 0.5;
-    sorpresa.visible = abierta > 0.3;
-    sorpresa.position.y = alto * 0.3 + sube * (alto * 0.7 + 0.24);
+    tapa.position.set(-abierta * ancho * 0.85, bisagra + Math.sin(abierta * Math.PI) * 0.28 - abierta * bisagra * 0.8, -abierta * ancho * 0.6);
+    tapa.rotation.z = abierta * 0.45;
+    sorpresa.visible = arriba.size === 0 ? sube > 0 : abierta > 0.3;
+    sorpresa.position.y = altoCuerpo * 0.3 + sube * (altoCuerpo * 0.7 + 0.24);
     sorpresa.scale.setScalar(0.4 + 0.6 * sube);
     sorpresa.rotation.y = (1 - sube) * 2.5;
   }
+  const soltar = () => [base, cubierta].forEach((m) => m?.geometry.dispose());
   abrir(0, 0);
-  return { grupo, tapa, abrir, ancho, alto };
+  return { grupo, tapa, abrir, soltar, ancho, alto: altoCuerpo };
 }

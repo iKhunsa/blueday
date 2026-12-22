@@ -109,7 +109,7 @@ let ultimoPaso = 0;
 /** Pisada sobre madera: una de seis grabaciones, nunca dos veces la misma seguida. */
 export function paso() {
   ultimoPaso = (ultimoPaso + 1 + Math.floor(Math.random() * 5)) % 6;
-  grabacion(`paso${ultimoPaso + 1}`, entre(0.16, 0.24), 0, entre(0.93, 1.07));
+  grabacion(`paso${ultimoPaso + 1}`, entre(0.128, 0.192), 0, entre(0.93, 1.07));
 }
 
 export const salto = () => void grabacion("cloth3", 0.18, 0, 1.1);
