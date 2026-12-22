@@ -123,7 +123,32 @@ export const aterrizaje = () => {
   ruidoSeco(190, 0.2, 0.22);
   ruidoSeco(900, 0.1, 0.03, 0.02, "bandpass");
 };
-export const sentarse = () => ruidoSeco(500, 0.4, 0.09);
+/** Ruido filtrado que crece y se apaga sin ningún golpe: aire y tela. */
+function soplo(corte: number, ataque: number, duracion: number, volumen: number, inicio = 0, tipo: BiquadFilterType = "lowpass") {
+  const ctx = audio();
+  const bufer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duracion), ctx.sampleRate);
+  const datos = bufer.getChannelData(0);
+  for (let i = 0; i < datos.length; i++) datos[i] = Math.random() * 2 - 1;
+  const t = ctx.currentTime + inicio;
+  const fuente = ctx.createBufferSource(), filtro = ctx.createBiquadFilter(), ganancia = ctx.createGain();
+  fuente.buffer = bufer;
+  filtro.type = tipo;
+  filtro.frequency.setValueAtTime(corte * 1.6, t);
+  filtro.frequency.exponentialRampToValueAtTime(corte * 0.6, t + duracion);
+  ganancia.gain.setValueAtTime(0.0001, t);
+  ganancia.gain.linearRampToValueAtTime(volumen, t + ataque);
+  ganancia.gain.exponentialRampToValueAtTime(0.0001, t + duracion);
+  fuente.connect(filtro).connect(ganancia).connect(salida());
+  fuente.start(t);
+}
+
+/** Sentarse: el cojín que cede y suelta aire, el roce de la tela y un muelle lejano. */
+export const sentarse = () => {
+  soplo(340, 0.17, 0.85, 0.11);
+  soplo(2300, 0.09, 0.4, 0.012, 0.02, "bandpass");
+  soplo(1700, 0.06, 0.28, 0.009, 0.3, "bandpass");
+  chirrido(0.22, 130, 105, 0.3);
+};
 export const interruptorClic = () => ruidoSeco(3200, 0.04, 0.14);
 
 /** El casete entra: deslizamiento y dos golpes del mecanismo. */

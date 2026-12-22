@@ -8,7 +8,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { andar, mirar, type Paso, type Postura } from "@/lib/arbol/caminar";
+import { andar, mirar, sueloEn, type Paso, type Postura } from "@/lib/arbol/caminar";
 import { colocar, cuelga, type Bola, type Colocacion } from "@/lib/arbol/colocacion";
 import type { Apoyo, Estado, Pieza, Punto, Trazo } from "@/lib/arbol/estado";
 import { alLienzo } from "@/lib/arbol/superficie";
@@ -20,7 +20,7 @@ import { agrupar, type Foco } from "./brillos";
 import { entornoCalido, etalonaje, INTENSIDAD_INDIRECTA } from "./ambiente";
 import { brazo } from "./brazo";
 import { cincel } from "./talla";
-import { libro } from "./libro";
+import { ANCHO_PAGINA, libro, type Hoja } from "./libro";
 import { rango, tomoDe, type Dia } from "@/lib/arbol/libros";
 import { cajaRegalo } from "./regalo";
 import { VIRUTA, VIRUTA_HOLLIN, confeti, gorro, leno, nuez, personaje, ribete, santa } from "./sorpresas";
@@ -96,8 +96,9 @@ export function saltar(c: Caminante): boolean {
     levantarse(c);
     return false;
   }
-  if (c.salto.y > 0) return false;
-  c.salto.v = 4.6;
+  if (c.salto.v !== 0) return false;
+  // Llega a 1,4 u (≈ 75 cm): por encima de un sofá o una mesita.
+  c.salto.v = 6.3;
   return true;
 }
 
@@ -169,12 +170,10 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   // número de luces es fijo: cambiarlo obligaría a recompilar los materiales.
   const focos = Array.from({ length: 8 }, () => punto("#ffb866", 0, 2, 0, 7.5));
   const estrella = punto("#ffbc6a", 0, 5, 0, 9);
-  const lamparas = caminante ? [punto("#f1b56b", -4.5, 4.5, 7, 12), punto("#f1b56b", 4.5, 4.5, 6, 12), punto("#f1b56b", 4.5, 4.5, 0, 11)] : [];
-  lamparas.forEach((l) => (l.intensity = 16));
 
   const decorado = new Group();
   const colgado = new Group();
-  escena.add(camara, cielo, sol, relleno, contraluz, ...lamparas, decorado, colgado);
+  escena.add(camara, cielo, sol, relleno, contraluz, decorado, colgado);
 
   // Giran con el árbol.
   colgado.add(...focos, estrella);
@@ -296,7 +295,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       // Sentado, cualquier paso levanta.
       if (asiento && caminante.pasos.size) levantarse(caminante);
       const previa = caminante.postura;
-      if (!caminante.asiento && !escenaActual && !cambio) caminante.postura = andar(previa, caminante.pasos, dt, fondo.zona, radioTronco);
+      if (!caminante.asiento && !escenaActual && !cambio) caminante.postura = andar(previa, caminante.pasos, dt, fondo.zona, radioTronco, salto.y);
       const andando = previa !== caminante.postura;
       if (andando) {
         if (caminante.balanceo && !quieto.matches) balanceo += dt * 8;
@@ -306,10 +305,12 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
           caminante.alSonar?.("paso");
         }
       }
-      if (salto.y > 0 || salto.v > 0) {
+      // Se cae hasta lo que haya debajo: el suelo o un mueble.
+      const piso = caminante.asiento ? salto.y : sueloEn(caminante.postura.x, caminante.postura.z, salto.y, fondo.zona);
+      if (salto.y > piso || salto.v > 0) {
         salto.v -= 14 * dt;
-        salto.y = Math.max(0, salto.y + salto.v * dt);
-        if (!salto.y) {
+        salto.y = Math.max(piso, salto.y + salto.v * dt);
+        if (salto.y === piso && salto.v < 0) {
           salto.v = 0;
           caminante.alSonar?.("aterrizaje");
         }
@@ -420,8 +421,10 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     }
 
     const noche = config.encendido;
-    cielo.intensity = (noche ? 0.3 : 0.55) + (caminante ? 0.35 : 0);
-    sol.intensity = noche ? 0.75 : 1.45;
+    // La luz la ponen las lámparas: el relleno general es apenas un rebote.
+    // El editor mira desde donde no llegan las lámparas: allí se rellena más.
+    cielo.intensity = caminante ? (noche ? 0.26 : 0.34) : noche ? 0.42 : 0.6;
+    sol.intensity = caminante ? (noche ? 0.35 : 0.55) : noche ? 0.75 : 1.35;
     // Interruptor de la sala: a oscuras quedan la luna, la chimenea y las luces del árbol.
     const apagada = config.luz === false;
     if (apagada) {
@@ -429,7 +432,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       sol.intensity *= 0.1;
     }
     relleno.intensity = apagada ? 0.02 : 0.25;
-    lamparas.forEach((l) => (l.intensity = apagada ? 0 : 16));
+    fondo?.luzDeTecho(!apagada);
     if (perfil.reflejos) escena.environmentIntensity = INTENSIDAD_INDIRECTA * (apagada ? 0.4 : 1);
     fondo?.pulsar?.(!apagada);
     fondo?.lampara?.(config.lampara !== false);
@@ -678,7 +681,6 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     /** El casete que acaba de entrar en la videocasetera. */
     cinta?: number;
     hecho?: string;
-    libro?: { numero: number; total: number };
     /** Algo compartido que hay que guardar. */
     cambio?: Partial<Estado["config"]>;
     cuadro?: string;
@@ -758,7 +760,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       const numero = orden[toqueLibro.instancia];
       const total = toqueLibro.objeto!.parent!.userData.libros as number;
       leerLibro(numero, total);
-      return { hecho: "libro", libro: { numero, total } };
+      return { hecho: "libro" };
     }
     if (accion === "talla") {
       esculpir();
@@ -1072,9 +1074,23 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   let frases: Dia[] = [];
   const ponerFrases = (dias: Dia[]) => void (frases = dias);
   /** Saca el libro tocado, lo abre entre las manos, pasa una hoja y lo devuelve. */
-  function leerLibro(numero: number, total: number) {
+  /** Lo que se está leyendo: qué libro, por dónde va y la hoja que gira. */
+  let lectura: {
+    numero: number;
+    total: number;
+    paginas: Hoja[];
+    /** Página a la vista (la izquierda de las dos, o la única en vertical). */
+    pagina: number;
+    giro: { desde: number; hacia: number; inicio: number } | null;
+    tomo: ReturnType<typeof libro>;
+  } | null = null;
+
+  /** En una pantalla estrecha no caben dos páginas legibles: se lee de una en una. */
+  const deUnaEnUna = () => camara.aspect < 0.85;
+
+  function leerLibro(numero: number, total: number, desdeElFinal = false) {
     // Pasar de un libro a otro: el anterior vuelve a su sitio de inmediato.
-    const seguido = leyendo;
+    const seguido = lectura !== null;
     if (seguido) terminarEscena();
     // El lomo de ese libro, que desaparece del estante mientras se lee.
     let lomos: InstancedMesh | null = null, n = -1;
@@ -1091,42 +1107,67 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     estante.instanceMatrix.needsUpdate = true;
     estante.updateWorldMatrix(true, false);
     const sitio = new Vector3().setFromMatrixPosition(original).applyMatrix4(estante.matrixWorld);
+
     const dias = tomoDe(frases, numero, total);
-    const tomo = libro(color, [
-      { titulo: `Libro ${numero + 1}`, texto: dias.length ? rango(dias) : "" },
+    const paginas: Hoja[] = [
+      { titulo: `Libro ${numero + 1} de ${total}`, texto: dias.length ? rango(dias) : "" },
       ...dias.map((d) => ({ titulo: d.fechaLarga, texto: d.texto })),
-    ]);
+    ];
+    const tomo = libro(color, paginas);
     escena.add(tomo.grupo);
+    const ultima = paginas.length - 1;
+    const pagina = desdeElFinal ? (deUnaEnUna() ? ultima : ultima - (ultima % 2)) : 0;
+    const mia: NonNullable<typeof lectura> = { numero, total, paginas, pagina, giro: null, tomo };
+    lectura = mia;
+    tomo.hojear(Math.floor(pagina / 2), 0);
+
     // El mismo punto de lectura para todos: así no salta la vista al cambiar.
-    const ojo = new Vector3(4.6, 2.9, 2.2), enAlto = new Vector3(5.28, 2.6, 2.2);
+    const ojo = new Vector3(4.6, 2.9, 2.2), enAlto = new Vector3(5.3, 2.66, 2.2);
     const deFrente = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(ojo, enAlto, camara.up));
     const enEstante = new Quaternion().setFromEuler(new Euler(0, -Math.PI / 2, 0));
-    let pasada = false;
-    leyendo = true;
+    let corrimiento = 0;
     actuar({
       dura: 7.5, centro: enAlto.clone(), ojo,
-      // Abierto, se queda entre las manos hasta que se cierre el lector.
+      // Abierto, se queda entre las manos hasta que se cierre.
       sostener: 5,
       paso(t) {
         const fuera = suavizar((t - 0.5) / 1) * suavizar((7.2 - t) / 1);
         const abierto = suavizar((t - 1.5) / 0.8) * suavizar((6.2 - t) / 0.7);
+        // Grande como para leer: a lo ancho caben dos páginas, o una en vertical.
+        const vista_ = 0.98 * camara.aspect * 0.94;
+        const talla = Math.min(1.65, vista_ / (ANCHO_PAGINA * (deUnaEnUna() ? 1.08 : 2.1)));
+        let hoja = Math.floor(mia.pagina / 2), k = 0;
+        if (mia.giro) {
+          const avance = suavizar((performance.now() - mia.giro.inicio) / 750);
+          const [de, a] = [mia.giro.desde, mia.giro.hacia];
+          hoja = Math.min(de, a);
+          k = a > de ? avance : 1 - avance;
+          if (avance >= 1) {
+            hoja = a;
+            k = 0;
+            mia.giro = null;
+          }
+        }
+        mia.tomo.hojear(hoja, k);
+        // En vertical, la vista se desliza a la página que toca.
+        const meta = deUnaEnUna() ? (mia.pagina % 2 ? -0.5 : 0.5) * ANCHO_PAGINA * talla : 0;
+        corrimiento += (meta - corrimiento) * 0.14;
         tomo.grupo.position.lerpVectors(sitio, enAlto, fuera);
         tomo.grupo.quaternion.slerpQuaternions(enEstante, deFrente, fuera);
-        tomo.grupo.rotateX(-0.35 * fuera);
-        tomo.abrir(abierto, suavizar((t - 3.3) / 0.9));
-        if (!pasada && t > 3.3) {
-          pasada = true;
-          alPasarPagina?.();
-        }
+        tomo.grupo.translateX(corrimiento * fuera);
+        tomo.grupo.rotateX(-0.12 * fuera);
+        tomo.grupo.scale.setScalar(1 + (talla - 1) * fuera);
+        tomo.abrir(abierto);
         tomo.grupo.updateMatrixWorld();
         const cerca = suavizar((t - 0.2) / 0.7) * suavizar((7.3 - t) / 0.6);
-        manoJugador!.mover(tomo.grupo.localToWorld(new Vector3(0.2 * abierto + 0.05, -0.19, -0.04)), cerca, false);
-        manoIzquierda!.mover(tomo.grupo.localToWorld(new Vector3(-0.2 * abierto - 0.05, -0.19, -0.04)), cerca, false);
+        manoJugador!.mover(tomo.grupo.localToWorld(new Vector3(0.21 * abierto + 0.05, -0.235, -0.04)), cerca, false);
+        manoIzquierda!.mover(tomo.grupo.localToWorld(new Vector3(-0.21 * abierto - 0.05, -0.235, -0.04)), cerca, false);
       },
       fin() {
-        leyendo = false;
+        if (lectura === mia) lectura = null;
         escena.remove(tomo.grupo);
         liberar(tomo.grupo);
+        tomo.soltar();
         estante.setMatrixAt(n, original);
         estante.instanceMatrix.needsUpdate = true;
       },
@@ -1134,15 +1175,51 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     // Viniendo de otro libro, la vista ya estaba asomada.
     if (seguido) escenaActual!.inicio -= 800;
   }
-  let leyendo = false;
-  /** Se cerró el lector: el libro se cierra y vuelve a la estantería. */
+
+  /** Lo que está a la vista, para los lectores de pantalla. */
+  const textoALaVista = () =>
+    lectura
+      ? lectura.paginas.slice(lectura.pagina, lectura.pagina + (deUnaEnUna() ? 1 : 2)).map((p) => `${p.titulo}. ${p.texto}`).join(" ")
+      : "";
+
+  /** Adelante o atrás; al acabarse el libro se deja y se coge el de al lado. */
+  function pasarHoja(sentido: 1 | -1): "hoja" | "libro" | null {
+    if (!lectura || lectura.giro) return null;
+    const salto = deUnaEnUna() ? 1 : 2;
+    const destino = lectura.pagina + sentido * salto;
+    if (destino < 0 || destino >= lectura.paginas.length) {
+      const otro = lectura.numero + sentido;
+      if (otro < 0 || otro >= lectura.total) return null;
+      leerLibro(otro, lectura.total, sentido < 0);
+      return "libro";
+    }
+    const [desde, hacia] = [Math.floor(lectura.pagina / 2), Math.floor(destino / 2)];
+    lectura.pagina = destino;
+    if (desde === hacia) return "hoja";
+    lectura.giro = { desde, hacia, inicio: performance.now() };
+    return "hoja";
+  }
+
+  /** Qué hace un toque mientras se lee: la página derecha avanza, la izquierda vuelve, fuera cierra. */
+  function tocarLibro(clientX: number, clientY: number): 1 | -1 | 0 {
+    if (!lectura) return 0;
+    const caja = lienzo.getBoundingClientRect();
+    puntero.set(((clientX - caja.left) / caja.width) * 2 - 1, -((clientY - caja.top) / caja.height) * 2 + 1);
+    rayo.setFromCamera(puntero, camara);
+    const golpe = rayo.intersectObject(lectura.tomo.grupo, true)[0];
+    if (!golpe) return 0;
+    if (deUnaEnUna()) return puntero.x >= 0 ? 1 : -1;
+    return lectura.tomo.grupo.worldToLocal(golpe.point.clone()).x >= 0 ? 1 : -1;
+  }
+
+  const leyendo = () => lectura !== null && escenaActual?.sostener !== undefined;
+
+  /** El libro se cierra y vuelve a la estantería. */
   const cerrarLibro = () => {
-    if (!leyendo || !escenaActual) return;
-    escenaActual.sostener = undefined;
-    escenaActual.inicio = Math.min(escenaActual.inicio, performance.now() - 5000);
+    if (!leyendo()) return;
+    escenaActual!.sostener = undefined;
+    escenaActual!.inicio = Math.min(escenaActual!.inicio, performance.now() - 5000);
   };
-  let alPasarPagina: (() => void) | null = null;
-  const conPagina = (sonar: () => void) => void (alPasarPagina = sonar);
 
   /**
    * Alguien llama: se abre la puerta, el vecino se acerca, las manos recogen su
@@ -1353,7 +1430,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
   const ramaDe = (id: string) => objetos.get(id)?.colocacion?.anclaje.id;
 
-  return { actualizar, localizar, tocar, usar, sentarse, abrirRegalo, despedirSanta, ponerFrases, leerLibro, cerrarLibro, conVisita, conTalla, conRegalo, conPagina, encenderTele, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
+  return { actualizar, localizar, tocar, usar, sentarse, abrirRegalo, despedirSanta, ponerFrases, leyendo, pasarHoja, tocarLibro, textoALaVista, cerrarLibro, conVisita, conTalla, conRegalo, encenderTele, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
 }
 
 export type Motor = ReturnType<typeof crearMotor>;

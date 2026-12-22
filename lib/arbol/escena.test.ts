@@ -1,7 +1,7 @@
 // Guirnaldas, anclajes, copa, cámara y compatibilidad.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { andar, mirar, RADIO_CUERPO, type Paso, type Zona } from "./caminar.ts";
+import { andar, sueloEn, mirar, RADIO_CUERPO, type Paso, type Zona } from "./caminar.ts";
 import { envolverArbol, sorprender } from "./acciones.ts";
 import { aplicarTodas, estadoVacio, FORMAS, TAMANOS, validarOperacion, type Trazo } from "./estado.ts";
 import { sobreElArbol } from "./superficie.ts";
@@ -118,4 +118,15 @@ test("una tira dibujada a mano pasa por donde se dibujó y sobrevive al guardado
   const op = { t: "poner", coleccion: "trazos", valor: { id: "m", clase: "guirnalda", estilo: "perlas", puntos: [[300, 300], [320, 320]], q } };
   assert.deepEqual((validarOperacion(op) as { valor: Trazo }).valor.q, q);
   assert.deepEqual(sobreApoyos(q, CLASICO, 0.02), linea);
+});
+
+test("un mueble se esquiva andando y se pisa saltando", () => {
+  const zona = { x0: -10, x1: 10, z0: -10, z1: 10, solidos: [{ x0: -1, x1: 1, z0: 2, z1: 4, alto: 0.9 }] };
+  const antes = { x: 0, z: 4.45, rumbo: 0, cabeceo: 0 };
+  const adelante = new Set(["adelante"] as const);
+  assert.ok(andar(antes, adelante, 0.1, zona, 1).z >= 4.4, "a ras de suelo no entra");
+  assert.ok(andar(antes, adelante, 0.1, zona, 1, 1.2).z < 4.4, "por encima sí");
+  assert.equal(sueloEn(0, 3, 1.2, zona), 0.9);
+  assert.equal(sueloEn(0, 3, 0, zona), 0);
+  assert.equal(sueloEn(5, 5, 1.2, zona), 0);
 });

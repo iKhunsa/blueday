@@ -57,6 +57,12 @@ Sustituye a la colocación por silueta descrita más abajo.
 - La puerta se abre a un porche: un vecino entrega un regalo, que queda bajo el árbol (hasta diez). No se puede salir.
 - Los libros contienen las frases diarias del 4 de julio al 25 de diciembre, en orden de balda y de izquierda a derecha (`/api/arbol/libros`, con sesión).
 
+## Lectura, saltos y lámparas
+
+- Las frases se leen en el propio libro 3D (sin panel): tocar la página derecha o izquierda, o las flechas.
+- Saltando se sube a sofás, mesitas y tocón (`alto` en los obstáculos).
+- Cuatro lámparas de techo dan la luz de la sala.
+
 ## 2. Cambios de arquitectura
 
 - **Voxelizador por volúmenes** (`lib/arbol/voxel/rejilla.ts`, `formas.ts`): cada modelo se describe en unidades reales y se muestrea; desaparecen `afinar()`, los mapas de píxeles extruidos y el medio vóxel de desplazamiento.

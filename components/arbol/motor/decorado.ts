@@ -3,7 +3,7 @@
 import { AdditiveBlending, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SpotLight, Vector3 } from "three";
 import type { Zona } from "@/lib/arbol/caminar";
 import { ruido } from "@/lib/arbol/voxel/rejilla";
-import { cascanueces, cuadro, festonVentana, lampara, perchero, planta, reloj } from "./adornos";
+import { cascanueces, colgante, cuadro, festonVentana, lampara, perchero, planta, reloj } from "./adornos";
 import { exterior, porche } from "./exterior";
 import { gato } from "./gato";
 import { gatoNegro } from "./gatoNegro";
@@ -26,6 +26,8 @@ export type Escenario3D = {
   avivar?: () => void;
   lampara?: (encendida: boolean) => void;
   cascanueces?: (bailar: boolean) => void;
+  /** Las lámparas del techo. */
+  luzDeTecho: (encendida: boolean) => void;
   /** 0 cerrada, 1 abierta del todo. */
   puerta?: (cuanto: number) => void;
   /** El gorro que cuelga del perchero. */
@@ -151,6 +153,12 @@ function sala(): Escenario3D {
   const fuera = exterior();
   const tecla = interruptor();
   const michi = gato();
+  // Cuatro lámparas de techo: de ellas sale la luz de la sala.
+  const techo = [[-4.1, 0.6], [4.1, 0.6], [-4.1, 6.4], [4.1, 6.4]].map(([x, z]) => {
+    const l = colgante();
+    l.grupo.position.set(x, ALTO_SALA - 0.02, z);
+    return l;
+  });
   const entrada = puerta();
   const fueraPorche = porche();
   // Solo se dibuja con la puerta abierta.
@@ -229,6 +237,7 @@ function sala(): Escenario3D {
     bloque([2.2, ALTO_SALA - 4.35, 0.16], [3.2, (ALTO_SALA + 4.35) / 2, Z1], liso("#47202a", { roughness: 0.92 })),
     en(entrada.grupo, 3.2, 0, Z1 - 0.22, Math.PI),
     fueraPorche.grupo,
+    ...techo.map((l) => l.grupo),
     en(tecla.grupo, 1.55, 1.95, Z1 - 0.2, Math.PI),
     asiento(en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI), -2.8, 9.5, 0),
     en(mesita(), 0, 0, 9.9, 2.8),
@@ -244,19 +253,20 @@ function sala(): Escenario3D {
   return {
     grupo,
     frente,
+    luzDeTecho: (encendida) => techo.forEach((l) => l.encender(encendida)),
     zona: {
       x0: -X + 0.2, x1: X - 0.2, z0: Z0 + 0.2, z1: Z1 - 0.2,
       solidos: [
         { x0: 1.6, x1: 4.4, z0: Z0, z1: -1.55 }, // chimenea
         { x0: 6, x1: 7, z0: 0.5, z1: 3.9 }, // estantería
         { x0: 5.95, x1: 7, z0: 5.2, z1: 7.4 }, // mueble del televisor
-        { x0: -6.35, x1: -4.75, z0: 1.7, z1: 6.1 }, // sofá izquierdo
-        { x0: -5, x1: -0.6, z0: 8.8, z1: 10.4 }, // sofá frontal
-        { x0: -6, x1: -4.8, z0: -0.3, z1: 0.9 }, // mesita
-        { x0: -0.6, x1: 0.6, z0: 9.4, z1: 10.4 }, // mesita frontal
+        { x0: -6.35, x1: -4.75, z0: 1.7, z1: 6.1, alto: 0.98 }, // sofá izquierdo
+        { x0: -5, x1: -0.6, z0: 8.8, z1: 10.4, alto: 0.98 }, // sofá frontal
+        { x0: -6, x1: -4.8, z0: -0.3, z1: 0.9, alto: 0.79 }, // mesita
+        { x0: -0.6, x1: 0.6, z0: 9.4, z1: 10.4, alto: 0.79 }, // mesita frontal
         { x0: -6.6, x1: -5.9, z0: 6.5, z1: 7.2 }, // lámpara
         { x0: 4.6, x1: 5.1, z0: -2.7, z1: -1.95 }, // cascanueces
-        { x0: 5.5, x1: 6.2, z0: -2.05, z1: -1.35 }, // tocón
+        { x0: 5.5, x1: 6.2, z0: -2.05, z1: -1.35, alto: 0.68 }, // tocón
         { x0: 5.05, x1: 5.75, z0: 9.85, z1: 10.55 }, // perchero
         { x0: 5.95, x1: 6.65, z0: 8.55, z1: 9.25 }, // planta
       ],

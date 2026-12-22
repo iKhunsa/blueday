@@ -227,3 +227,34 @@ export function perchero() {
   grupo.userData.accion = "perchero";
   return { grupo, gorro: sombrero };
 }
+
+/** Lámpara colgante: cadena, pantalla de latón y la bombilla que da la luz. */
+export function colgante(): { grupo: Group; encender: (si: boolean) => void } {
+  const LARGO = 1.45;
+  const bombillo = (m: Parte["m"], color: string) => voxel(0.025, [{ f: elipsoide([0, -LARGO - 0.09, 0], [0.1, 0.13, 0.1]), c: color, m }]);
+  const [encendido, apagado] = [bombillo("luz", "#ffd9a0"), bombillo("vidrio", "#b9a78a")];
+  apagado.visible = false;
+  const cuerpo = voxel(0.03, [
+    { f: elipsoide([0, -0.03, 0], [0.16, 0.05, 0.16]), c: "#c6a15b", m: "metal" },
+    ...Array.from({ length: 11 }, (_, i): Parte => ({ f: toro([0, -0.11 - i * 0.1, 0], 0.035, 0.012, i % 2 ? "x" : "z"), c: "#8a6a42", m: "metal" })),
+    {
+      f: restar(
+        tubo([[0, -LARGO + 0.24, 0], [0, -LARGO - 0.08, 0]], (t) => 0.14 + t * 0.34),
+        tubo([[0, -LARGO + 0.2, 0], [0, -LARGO - 0.2, 0]], (t) => 0.09 + t * 0.4),
+      ),
+      c: (_x, y) => (y < -LARGO - 0.01 || y > -LARGO + 0.16 ? "#c6a15b" : "#2f5b48"), m: "satinado",
+    },
+  ]);
+  const aura = halos([new Vector3(0, -LARGO - 0.1, 0)], [new Color("#ffc47a")], 0.9, 0.45);
+  const luz = new PointLight("#ffc98a", 14, 12, 1.5);
+  luz.position.y = -LARGO - 0.3;
+  const grupo = new Group().add(cuerpo, encendido, apagado, aura, luz);
+  return {
+    grupo,
+    encender(si) {
+      luz.intensity = si ? 14 : 0;
+      encendido.visible = aura.visible = si;
+      apagado.visible = !si;
+    },
+  };
+}

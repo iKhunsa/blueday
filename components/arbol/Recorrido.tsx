@@ -12,7 +12,6 @@ import {
 } from "@/lib/arbol/sonido";
 import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS, type Animacion } from "@/lib/arbol/animacion";
 import CuadroFoto from "./CuadroFoto";
-import LectorLibro from "./LectorLibro";
 import BotonPantalla from "./BotonPantalla";
 import type { Dia } from "@/lib/arbol/libros";
 import PapaNoel from "./PapaNoel";
@@ -62,7 +61,9 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   const [cuadro, setCuadro] = useState<string | null>(null);
   const [noel, setNoel] = useState(false);
   const [regalo, setRegalo] = useState<string | null>(null);
-  const [lectura, setLectura] = useState<{ numero: number; total: number; desdeElFinal?: boolean } | null>(null);
+  const [leyendo, setLeyendo] = useState(false);
+  /** El texto de las páginas, para lectores de pantalla. */
+  const [enVoz, setEnVoz] = useState("");
   const [frases, setFrases] = useState<Dia[]>([]);
   const [tercera, setTercera] = useState(false);
   const [sonido, setSonido] = useState(() => !estaCallado());
@@ -80,7 +81,6 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     dialogo.current?.showModal();
     const nuevo = crearMotor(lienzo.current!, caminante);
     nuevo.conTalla(tallar);
-    nuevo.conPagina(pagina);
     nuevo.conRegalo(estallido);
     nuevo.conVisita(() => recibir.current());
     setMotor(nuevo);
@@ -113,7 +113,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   }, [motor, puesta, estado]);
 
   // Con un panel abierto se pierden los "soltar tecla": sin esto seguiría andando solo.
-  const detenido = pausado || radio || noel || lectura !== null || regalo !== null || cuadro !== null || fotoAbierta !== null;
+  const detenido = pausado || radio || noel || regalo !== null || cuadro !== null || fotoAbierta !== null;
   useEffect(() => {
     quieto.current = detenido;
     if (detenido) caminante.pasos.clear();
@@ -168,6 +168,38 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       viento.parar();
     };
   }, [abiertas, pausado, caminante]);
+
+  // Leyendo, las flechas pasan las hojas y Escape cierra el libro.
+  const hojear = (sentido: 1 | -1) => {
+    const paso = motor?.pasarHoja(sentido);
+    if (paso) pagina();
+    if (paso === "libro") madera();
+    if (motor) setEnVoz(motor.textoALaVista());
+  };
+  const cerrarLibro = () => {
+    motor?.cerrarLibro();
+    setLeyendo(false);
+    setEnVoz("");
+  };
+  const mandos = useRef({ hojear, cerrarLibro });
+  useEffect(() => {
+    mandos.current = { hojear, cerrarLibro };
+  });
+  useEffect(() => {
+    if (!leyendo) return;
+    // En captura: llega antes que las teclas de caminar.
+    const alTeclear = (e: KeyboardEvent) => {
+      const tecla = e.key.toLowerCase();
+      if (tecla === "arrowright" || tecla === "d") mandos.current.hojear(1);
+      else if (tecla === "arrowleft" || tecla === "a") mandos.current.hojear(-1);
+      else if (tecla === "escape") mandos.current.cerrarLibro();
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", alTeclear, true);
+    return () => window.removeEventListener("keydown", alTeclear, true);
+  }, [leyendo]);
 
   const brincar = () => {
     if (saltar(caminante)) salto();
@@ -239,6 +271,10 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     const fue = arrastre.current;
     arrastre.current = null;
     if (!fue || fue.recorrido > TOQUE) return;
+    if (motor?.leyendo()) {
+      const sentido = motor.tocarLibro(e.clientX, e.clientY);
+      return sentido ? hojear(sentido) : cerrarLibro();
+    }
     const cosa = motor?.tocar(e.clientX, e.clientY);
     if (cosa === "interruptor") {
       interruptorClic();
@@ -248,7 +284,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     if (cosa === "sofa") {
       if (!motor!.sentarse(e.clientX, e.clientY)) return setAviso("Acércate un poco más");
       // Suena al tocar el cojín, no al pulsar.
-      window.setTimeout(sentarse, 1300);
+      window.setTimeout(sentarse, 1050);
       setSentado(true);
       return;
     }
@@ -258,7 +294,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     }
     if (cosa) {
       if (cosa === "video") casetera();
-      void motor!.usar(cosa).then(({ aviso: pista, cinta, hecho, cambio, cuadro: elegido, libro: tomo }) => {
+      void motor!.usar(cosa).then(({ aviso: pista, cinta, hecho, cambio, cuadro: elegido }) => {
         if (pista) setAviso(pista);
         if (hecho === "abrir" || hecho === "cerrar") setAviso(hecho === "abrir" ? "Que respire la casa" : "Ventana cerrada");
         if (cambio) {
@@ -282,13 +318,13 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
           window.setTimeout(rechinar, 8500);
         }
         if (hecho === "estrella") brillo();
-        if (tomo) {
+        if (hecho === "libro") {
           madera();
           window.setTimeout(pagina, 1700);
-          // Si antes falló la carga, se reintenta al abrir un libro.
+          // Si antes falló la carga, se reintenta.
           if (!frases.length) void cargarFrases();
-          // Primero se saca y se abre; después se lee con calma.
-          window.setTimeout(() => setLectura(tomo), 3200);
+          setLeyendo(true);
+          window.setTimeout(() => setEnVoz(motor!.textoALaVista()), 2000);
         }
         // Suena cuando el leño toca las brasas.
         if (hecho === "fuego") window.setTimeout(lena, 1750);
@@ -332,6 +368,11 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
 
   return (
     <dialog ref={dialogo}
+      onCancel={(e) => {
+        if (!leyendo || e.target !== e.currentTarget) return;
+        e.preventDefault();
+        cerrarLibro();
+      }}
       // Cerrar la radio o una foto de dentro no debe sacarte del recorrido.
       onClose={(e) => e.target === e.currentTarget && alSalir()} aria-label="Recorrer el lugar"
       className="m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-black p-0 text-[var(--texto)] outline-none">
@@ -422,6 +463,12 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         ))}
       </div>
 
+      {leyendo && (
+        <p className="pointer-events-none absolute inset-x-0 top-20 text-center text-xs text-[var(--texto-suave)]">
+          Toca la página derecha para avanzar, la izquierda para volver y fuera del libro para cerrarlo.
+        </p>
+      )}
+      <p aria-live="polite" className="sr-only">{enVoz}</p>
       <p role="status" className="pointer-events-none absolute inset-x-0 bottom-28 text-center">
         {aviso && <span className="rounded-full bg-black/65 px-4 py-2 text-sm">{aviso}</span>}
       </p>
@@ -437,24 +484,6 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
             alConfigurar({ regalos });
           }}
           alCerrar={() => setRegalo(null)}
-        />
-      )}
-      {lectura && (
-        <LectorLibro
-          dias={frases}
-          {...lectura}
-          alPasar={pagina}
-          alCerrar={() => {
-            motor?.cerrarLibro();
-            setLectura(null);
-          }}
-          alOtroLibro={(numero, desdeElFinal) => {
-            const { total } = lectura;
-            setLectura(null);
-            motor?.leerLibro(numero, total);
-            madera();
-            window.setTimeout(() => setLectura({ numero, total, desdeElFinal }), 2700);
-          }}
         />
       )}
       {cuadro !== null && (
