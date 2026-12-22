@@ -299,3 +299,16 @@ export function brisa() {
     },
   };
 }
+
+/** Tres golpes de nudillos en la puerta. */
+export const toctoc = () => [0, 0.22, 0.44].forEach((t) => {
+  ruidoSeco(520, 0.09, 0.4, t);
+  nota(140, t, 0.08, 0.08, "triangle");
+});
+
+/** La puerta girando sobre sus bisagras. */
+export function rechinar() {
+  chirrido(0, 210, 330, 0.55);
+  chirrido(0.5, 300, 240, 0.4);
+  ruidoSeco(380, 0.12, 0.12, 0.9);
+}

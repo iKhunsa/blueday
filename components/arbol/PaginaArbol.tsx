@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import Cielo from "@/components/Cielo";
+import { regaloDeVisita } from "@/lib/arbol/acciones";
 import { CINE_INICIAL } from "@/lib/arbol/cine";
 import Casetes from "./Casetes";
 import Cine from "./Cine";
@@ -77,6 +78,7 @@ export default function PaginaArbol() {
             alMeterCinta={meterCinta}
             alVerPelicula={() => setOculta(null)}
             alConfigurar={(cambios) => arbol.cambiar([{ t: "config", cambios }])}
+            alRecibirRegalo={() => arbol.cambiar(regaloDeVisita(estado))}
             pausado={casetes || (hayPelicula && oculta !== cine.puesta)}
           />
         ) : escritorio ? (

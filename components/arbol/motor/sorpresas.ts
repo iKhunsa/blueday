@@ -90,15 +90,16 @@ export function santa(): Group {
 
 export type Personaje = {
   grupo: Group;
+  brazos: Group[];
   gorro: Group;
   /** `paso` es la fase de la zancada; `sentado` (0..1) dobla las piernas. */
   animar: (paso: number, andando: boolean, sentado: number) => void;
 };
 
 /** Quien juega, de 1,70 m, para verse en tercera persona. */
-export function personaje(): Personaje {
-  const jersey = grano("#46728f", "#3c6682", 22, 0.55), vaquero = grano("#35476a", "#3d5178", 26, 0.6);
-  const pelo = grano("#4a2a1c", "#5b3524", 20, 0.55);
+export function personaje(ropa: [string, string] = ["#46728f", "#3c6682"], cabello: [string, string] = ["#4a2a1c", "#5b3524"]): Personaje {
+  const jersey = grano(ropa[0], ropa[1], 22, 0.55), vaquero = grano("#35476a", "#3d5178", 26, 0.6);
+  const pelo = grano(cabello[0], cabello[1], 20, 0.55);
   /** Un miembro que gira desde su articulación (arriba). */
   const miembro = (x: number, y: number, partes: Parte[]) => {
     const g = new Group().add(voxel(0.028, partes));
@@ -137,6 +138,7 @@ export function personaje(): Personaje {
   grupo.traverse((o) => (o.raycast = () => {}));
   return {
     grupo,
+    brazos,
     gorro: sombrero,
     animar(paso, andando, sentado) {
       const zancada = andando ? Math.sin(paso) * 0.55 * (1 - sentado) : 0;

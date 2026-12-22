@@ -132,3 +132,18 @@ export function sorprender(estado: Estado, azar: Azar = Math.random): Operacion[
     { t: "config", cambios: { punta: elegir(PUNTAS, azar), encendido: true } },
   ];
 }
+
+/** El regalo que trae una visita: un hueco libre alrededor del árbol. */
+export function regaloDeVisita(estado: Estado): Operacion[] {
+  const cuantos = estado.items.filter((i) => (REGALOS as readonly string[]).includes(i.tipo)).length;
+  // Con diez ya no cabe ninguno más sin amontonarse.
+  if (cuantos >= 10) return [];
+  const valor: Item = {
+    id: nuevoId(),
+    tipo: REGALOS[cuantos % REGALOS.length],
+    x: cuantos % 2 ? 410 : 190,
+    y: 655 + (cuantos % 3) * 8,
+    a: (cuantos * 67 + 20) % 360,
+  };
+  return [{ t: "poner", coleccion: "items", valor }];
+}

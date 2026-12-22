@@ -21,6 +21,7 @@ import { entornoCalido, etalonaje, INTENSIDAD_INDIRECTA } from "./ambiente";
 import { brazo } from "./brazo";
 import { cincel } from "./talla";
 import { libro } from "./libro";
+import { rango, tomoDe, type Dia } from "@/lib/arbol/libros";
 import { cajaRegalo } from "./regalo";
 import { VIRUTA, VIRUTA_HOLLIN, confeti, gorro, leno, nuez, personaje, ribete, santa } from "./sorpresas";
 import { hornearLuz, LUZ_ARBOL } from "./luzArbol";
@@ -221,6 +222,13 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   type Escena = { inicio: number; dura: number; ojo: Vector3; centro: Vector3; paso: (t: number) => void; fin?: () => void };
   let escenaActual: Escena | null = null;
   const yo = caminante ? personaje() : null;
+  // Quien llama a la puerta, con su gorro y el regalo en las manos.
+  const vecino = caminante ? personaje(["#2f6b4a", "#285a43"], ["#8a6a42", "#7a5b36"]) : null;
+  if (vecino) {
+    vecino.gorro.visible = true;
+    vecino.grupo.visible = false;
+    escena.add(vecino.grupo);
+  }
   // Borde del gorro, asomando arriba cuando se lleva puesto.
   const visera = caminante ? ribete() : null;
   if (yo) escena.add(yo.grupo);
@@ -666,6 +674,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     /** El casete que acaba de entrar en la videocasetera. */
     cinta?: number;
     hecho?: string;
+    libro?: { numero: number; total: number };
     /** Algo compartido que hay que guardar. */
     cambio?: Partial<Estado["config"]>;
     cuadro?: string;
@@ -724,6 +733,11 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       cambiarGorro(poniendo);
       return { hecho: "perchero", aviso: poniendo ? "Poniéndote el gorro" : "Dejando el gorro en el perchero" };
     }
+    if (accion === "puerta") {
+      if (!vecino) return {};
+      recibirVisita();
+      return { hecho: "puerta", aviso: "Toc, toc, toc…" };
+    }
     if (accion === "ventana") {
       const bit = 1 << objetoTocado!.userData.ventana;
       const abiertas = config.ventanas ?? 0;
@@ -735,8 +749,12 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       return { hecho: "cuadro", cuadro: objetoTocado!.userData.cuadro };
     }
     if (accion === "libro") {
-      leerLibro();
-      return { hecho: "libro", aviso: "Un cuento de Navidad…" };
+      const orden = toqueLibro.objeto?.userData.orden as number[] | undefined;
+      if (!orden || toqueLibro.instancia === undefined) return { aviso: "Toca el lomo de un libro" };
+      const numero = orden[toqueLibro.instancia];
+      const total = toqueLibro.objeto!.parent!.userData.libros as number;
+      leerLibro(numero, total);
+      return { hecho: "libro", libro: { numero, total } };
     }
     if (accion === "talla") {
       esculpir();
@@ -1044,9 +1062,10 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     });
   }
 
-  let paginasLeidas = 0;
+  let frases: Dia[] = [];
+  const ponerFrases = (dias: Dia[]) => void (frases = dias);
   /** Saca el libro tocado, lo abre entre las manos, pasa una hoja y lo devuelve. */
-  function leerLibro() {
+  function leerLibro(numero: number, total: number) {
     // El lomo tocado desaparece del estante mientras se lee.
     const lomos = toqueLibro.objeto instanceof InstancedMesh ? toqueLibro.objeto : null;
     const n = toqueLibro.instancia;
@@ -1059,7 +1078,11 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       lomos.instanceMatrix.needsUpdate = true;
     }
     const sitio = puntoTocado.clone();
-    const tomo = libro(color, (paginasLeidas += 2));
+    const dias = tomoDe(frases, numero, total);
+    const tomo = libro(color, [
+      { titulo: `Libro ${numero + 1}`, texto: dias.length ? rango(dias) : "" },
+      ...dias.map((d) => ({ titulo: d.fechaLarga, texto: d.texto })),
+    ]);
     escena.add(tomo.grupo);
     const ojo = asomarse(sitio, 1.5, 0.25, new Vector3(-1, 0, 0));
     const enAlto = sitio.clone().lerp(ojo, 0.55);
@@ -1099,6 +1122,63 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   }
   let alPasarPagina: (() => void) | null = null;
   const conPagina = (sonar: () => void) => void (alPasarPagina = sonar);
+
+  /**
+   * Alguien llama: se abre la puerta, el vecino se acerca, las manos recogen su
+   * regalo, se despide y la puerta se cierra. Nadie sale de la casa.
+   */
+  function recibirVisita() {
+    const visita = vecino!;
+    const obsequio = cajaRegalo(Math.random() < 0.5 ? "regalo-rojo" : "regalo-azul", 0.46, 0.34);
+    escena.add(obsequio.grupo);
+    const centro = new Vector3(3.2, 2.3, 10.9);
+    let entregado = false;
+    actuar({
+      dura: 10, centro, ojo: new Vector3(3.2, ALTURA_OJOS, 8.7),
+      paso(t) {
+        fondo!.puerta!(suavizar((t - 0.9) / 1) * suavizar((9.3 - t) / 1));
+        // Llega desde el porche, espera y se vuelve.
+        const llega = suavizar((t - 1.4) / 1.8), seVa = suavizar((t - 6.6) / 1.8);
+        const z = 14.5 - 3.25 * llega + 3.25 * seVa;
+        const andando = (t > 1.4 && t < 3.2) || (t > 6.6 && t < 8.4);
+        visita.grupo.visible = t > 1.1 && t < 8.6;
+        visita.grupo.position.set(3.2, -0.05, z);
+        visita.grupo.rotation.y = Math.PI * (1 - seVa);
+        visita.animar(t * 7, andando, 0);
+        // Con el regalo, brazos al frente; al despedirse, saluda.
+        const entrega = suavizar((t - 4.2) / 1.1);
+        const saluda = suavizar((t - 5.6) / 0.3) * suavizar((6.7 - t) / 0.3);
+        visita.brazos.forEach((b) => (b.rotation.x = entrega < 1 ? -1.25 * (1 - entrega) : b.rotation.x));
+        visita.brazos[1].rotation.z = saluda * (2.4 + Math.sin(t * 11) * 0.35);
+        // La caja pasa de sus manos a las tuyas y baja fuera de la vista.
+        camara.updateMatrixWorld();
+        const suyas = new Vector3(3.2, 1.55, z - 0.55);
+        const mias = camara.localToWorld(new Vector3(0, -0.3, -0.95));
+        const abajo = camara.localToWorld(new Vector3(0, -1.1, -0.8));
+        obsequio.grupo.visible = t > 1.1 && t < 7.4;
+        obsequio.grupo.position.lerpVectors(suyas, mias, entrega).lerp(abajo, suavizar((t - 6.4) / 0.9));
+        obsequio.grupo.rotation.y = 0.3;
+        if (!entregado && t > 5.2) {
+          entregado = true;
+          alRecibirVisita?.();
+        }
+        const cerca = suavizar((t - 3.4) / 0.8) * suavizar((7.4 - t) / 0.8);
+        const medio = obsequio.grupo.position.clone().setY(obsequio.grupo.position.y + 0.14);
+        const lado = new Vector3(1, 0, 0).applyQuaternion(camara.quaternion).multiplyScalar(0.27);
+        manoJugador!.mover(medio.clone().add(lado), cerca, false);
+        manoIzquierda!.mover(medio.sub(lado), cerca, false);
+      },
+      fin() {
+        escena.remove(obsequio.grupo);
+        liberar(obsequio.grupo);
+        visita.grupo.visible = false;
+        visita.brazos[1].rotation.z = 0;
+        fondo!.puerta!(0);
+      },
+    });
+  }
+  let alRecibirVisita: (() => void) | null = null;
+  const conVisita = (recibir: () => void) => void (alRecibirVisita = recibir);
 
   /**
    * Las manos levantan la tapa de un regalo del árbol y de dentro sube su foto
@@ -1252,7 +1332,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
   const ramaDe = (id: string) => objetos.get(id)?.colocacion?.anclaje.id;
 
-  return { actualizar, localizar, tocar, usar, sentarse, abrirRegalo, despedirSanta, conTalla, conRegalo, conPagina, encenderTele, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
+  return { actualizar, localizar, tocar, usar, sentarse, abrirRegalo, despedirSanta, ponerFrases, conVisita, conTalla, conRegalo, conPagina, encenderTele, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
 }
 
 export type Motor = ReturnType<typeof crearMotor>;

@@ -6,41 +6,57 @@ import {
 
 const ANCHO = 0.26, ALTO = 0.38;
 
-const PAGINAS = [
-  ["Cuento de Navidad", "", "Había una vez una casa", "con la chimenea encendida,", "un gato dormido", "y un árbol lleno de luces."],
-  ["Capítulo uno", "", "Aquella noche nevaba", "tan despacio que daba", "tiempo a pedir un deseo", "por cada copo."],
-  ["", "Alguien colgó una foto,", "otro puso la estrella,", "y la sala entera", "se volvió de los dos.", ""],
-  ["Fin", "", "(o casi:", "todavía falta", "abrir los regalos)", ""],
-];
+/** Una página: título y texto. La letra encoge hasta que todo cabe. */
+export type Hoja = { titulo: string; texto: string };
 
-const texturas = new Map<number, CanvasTexture>();
-
-function pagina(n: number): CanvasTexture {
-  let t = texturas.get(n);
-  if (t) return t;
+function pagina({ titulo, texto }: Hoja): CanvasTexture {
   const lienzo = document.createElement("canvas");
-  lienzo.width = 256;
-  lienzo.height = 374;
+  lienzo.width = 512;
+  lienzo.height = 748;
   const ctx = lienzo.getContext("2d")!;
   ctx.fillStyle = "#f4ead4";
-  ctx.fillRect(0, 0, 256, 374);
+  ctx.fillRect(0, 0, 512, 748);
   ctx.fillStyle = "#3a2a20";
   ctx.textAlign = "center";
-  PAGINAS[n].forEach((linea, i) => {
-    ctx.font = i === 0 ? "bold 24px Georgia, serif" : "19px Georgia, serif";
-    ctx.fillText(linea, 128, 74 + i * 40, 230);
-  });
+  const partir = (frase: string) => {
+    const lineas: string[] = [];
+    for (const parrafo of frase.split("\n")) {
+      let linea = "";
+      for (const palabra of parrafo.split(/\s+/)) {
+        const junta = linea ? `${linea} ${palabra}` : palabra;
+        if (ctx.measureText(junta).width > 440 && linea) {
+          lineas.push(linea);
+          linea = palabra;
+        } else linea = junta;
+      }
+      lineas.push(linea);
+    }
+    return lineas;
+  };
+  ctx.font = "bold 34px Georgia, serif";
+  const cabecera = partir(titulo);
+  cabecera.forEach((l, i) => ctx.fillText(l, 256, 90 + i * 42));
+  const desde = 110 + cabecera.length * 42;
+  let letra = 36, lineas: string[] = [];
+  for (; letra >= 18; letra -= 2) {
+    ctx.font = `${letra}px Georgia, serif`;
+    lineas = partir(texto);
+    if (desde + lineas.length * letra * 1.35 < 690) break;
+  }
+  lineas.forEach((l, i) => ctx.fillText(l, 256, desde + i * letra * 1.35));
   ctx.fillStyle = "#b3232b";
-  ctx.fillText("❦", 128, 340);
-  texturas.set(n, (t = new CanvasTexture(lienzo)));
-  t.colorSpace = SRGBColorSpace;
-  return t;
+  ctx.fillText("❦", 256, 720);
+  const textura = new CanvasTexture(lienzo);
+  textura.colorSpace = SRGBColorSpace;
+  textura.anisotropy = 8;
+  return textura;
 }
 
-export function libro(color: string, inicio: number) {
+export function libro(color: string, hojas: Hoja[]) {
   const tapa = new MeshStandardMaterial({ color, roughness: 0.7 });
   const canto = new MeshStandardMaterial({ color: "#e9dcc0", roughness: 0.9 });
-  const hoja = (n: number) => new MeshStandardMaterial({ map: pagina(n % PAGINAS.length), roughness: 0.85 });
+  const texturas = Array.from({ length: 4 }, (_, n) => pagina(hojas[n] ?? { titulo: "", texto: "" }));
+  const hoja = (n: number) => new MeshStandardMaterial({ map: texturas[n], roughness: 0.85 });
   const bloque = (w: number, h: number, d: number, m: MeshStandardMaterial, x: number, z: number) => {
     const caja = new Mesh(new BoxGeometry(w, h, d), m);
     caja.position.set(x, 0, z);
@@ -57,12 +73,12 @@ export function libro(color: string, inicio: number) {
     g.add(cara);
     return g;
   };
-  const izquierda = mitad(-1, inicio), derecha = mitad(1, inicio + 1);
+  const izquierda = mitad(-1, 0), derecha = mitad(1, 1);
   // La hoja suelta que pasa de derecha a izquierda.
   const suelta = new Group();
-  const anverso = new Mesh(new PlaneGeometry(ANCHO - 0.02, ALTO - 0.03), hoja(inicio + 1));
+  const anverso = new Mesh(new PlaneGeometry(ANCHO - 0.02, ALTO - 0.03), hoja(1));
   anverso.position.x = (ANCHO - 0.02) / 2;
-  const reverso = new Mesh(anverso.geometry, hoja(inicio + 2));
+  const reverso = new Mesh(anverso.geometry, hoja(2));
   reverso.position.copy(anverso.position);
   reverso.rotation.y = Math.PI;
   suelta.add(anverso, reverso);
@@ -75,8 +91,8 @@ export function libro(color: string, inicio: number) {
     derecha.rotation.y = -(1 - apertura) * (Math.PI / 2 - 0.02);
     suelta.visible = apertura > 0.95 && pasada > 0 && pasada < 1;
     suelta.rotation.y = -Math.PI * pasada;
-    if (pasada >= 0.5) (derecha.children[2] as Mesh<PlaneGeometry, MeshStandardMaterial>).material.map = pagina((inicio + 3) % PAGINAS.length);
-    if (pasada >= 1) (izquierda.children[2] as Mesh<PlaneGeometry, MeshStandardMaterial>).material.map = pagina((inicio + 2) % PAGINAS.length);
+    if (pasada >= 0.5) (derecha.children[2] as Mesh<PlaneGeometry, MeshStandardMaterial>).material.map = texturas[3];
+    if (pasada >= 1) (izquierda.children[2] as Mesh<PlaneGeometry, MeshStandardMaterial>).material.map = texturas[2];
   }
   abrir(0, 0);
   return { grupo, abrir };

@@ -72,9 +72,21 @@ export function estanteria(): Group {
       [[0.11, 4.35, 0.74], [-1.55, 2.17, 0]], [[0.11, 4.35, 0.74], [1.55, 2.17, 0]],
       [[3.4, 0.14, 0.86], [0, 4.37, 0]], [[3.3, 0.3, 0.8], [0, 0.15, 0]],
     ], madera),
-    bloques(filetes, liso("#c6a15b", { metalness: 0.6, roughness: 0.4 })),
   );
-  porColor.forEach((lista, i) => grupo.add(bloques(lista, liso(LOMOS[i], { roughness: 0.75 }))));
+  const dorados = bloques(filetes, liso("#c6a15b", { metalness: 0.6, roughness: 0.4 }));
+  dorados.raycast = () => {};
+  grupo.add(dorados);
+  // Orden de lectura: de la balda de arriba a la de abajo y de izquierda a derecha.
+  const lomos = porColor.flatMap((lista, color) => lista.map(([, [x, y]], i) => ({ color, i, x, y, balda: Math.floor((y - 0.4) / 0.98) })));
+  lomos.sort((a, b) => b.balda - a.balda || Math.round(a.x * 20) - Math.round(b.x * 20) || b.y - a.y);
+  const mallas = porColor.map((lista, i) => {
+    const malla_ = bloques(lista, liso(LOMOS[i], { roughness: 0.75 }));
+    malla_.userData.orden = [] as number[];
+    return malla_;
+  });
+  lomos.forEach((l, n) => (mallas[l.color].userData.orden[l.i] = n));
+  grupo.userData.libros = lomos.length;
+  grupo.add(...mallas);
   return grupo;
 }
 
@@ -259,7 +271,7 @@ export function interruptor(): { grupo: Group; pulsar: (encendida: boolean) => v
   return { grupo, pulsar: (encendida) => void (tecla.rotation.x = encendida ? -0.3 : 0.3) };
 }
 
-export function puerta(): Group {
+export function puerta() {
   const corona = voxel(0.05, [
     { f: toro([0, 3.05, 0.3], 0.44, 0.1), c: "#204c35" },
     ...Array.from({ length: 80 }, (_, i): Parte => {
@@ -269,13 +281,23 @@ export function puerta(): Group {
     ...[0.4, 1.6, 2.7, 4.1, 5.3].map((a): Parte => ({ f: esfera([Math.cos(a) * 0.44, 3.05 + Math.sin(a) * 0.44, 0.42], 0.06), c: "#b11112", m: "satinado" })),
     { f: unir(capsula([0, 2.6, 0.42], [-0.2, 2.3, 0.42], 0.05), capsula([0, 2.6, 0.42], [0.2, 2.3, 0.42], 0.05), elipsoide([0, 2.6, 0.43], [0.2, 0.09, 0.07])), c: "#b11112", m: "tela" },
   ]);
-  return new Group().add(
-    bloque([2.1, 4.2, 0.18], [0, 2.1, 0.1], liso("#643c2d", { roughness: 0.6 })),
+  const marco = bloques(
+    [[[0.16, 4.45, 0.3], [-1.13, 2.2, 0.1]], [[0.16, 4.45, 0.3], [1.13, 2.2, 0.1]], [[2.45, 0.18, 0.32], [0, 4.4, 0.1]]],
+    liso("#946549"),
+  );
+  const tabla = new Group().add(
+    bloque([2.1, 4.3, 0.18], [0, 2.15, 0.1], liso("#643c2d", { roughness: 0.6 })),
     bloques([[[1.6, 1.5, 0.06], [0, 1.1, 0.21]], [[1.6, 1.8, 0.06], [0, 3.05, 0.21]]], liso("#553224")),
-    bloques([[[0.16, 4.45, 0.3], [-1.13, 2.2, 0.1]], [[0.16, 4.45, 0.3], [1.13, 2.2, 0.1]], [[2.45, 0.18, 0.32], [0, 4.4, 0.1]]], liso("#946549")),
     bloque([0.12, 0.12, 0.12], [0.8, 1.95, 0.3], liso("#c6a15b", { metalness: 0.85, roughness: 0.25 })),
     corona,
   );
+  // La hoja gira por la bisagra de la izquierda, hacia dentro de la sala.
+  tabla.position.x = 1.05;
+  const hoja = new Group().add(tabla);
+  hoja.position.x = -1.05;
+  const grupo = new Group().add(marco, hoja);
+  grupo.userData.accion = "puerta";
+  return { grupo, abrir: (cuanto: number) => void (hoja.rotation.y = -cuanto * 1.75) };
 }
 
 /** Mesita con taza humeante, libro y vela. */

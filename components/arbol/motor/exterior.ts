@@ -538,3 +538,23 @@ export function exterior(): { grupo: Group; animar: (t: number) => void } {
   grupo.traverse((o) => (o.raycast = () => {}));
   return { grupo, animar: (t) => copos.forEach((c, i) => (c.position.y = i * 10 - ((t * 0.5) % 10))) };
 }
+
+/** Lo que se ve al abrir la puerta: entarimado nevado, un farol, pinos y copos. */
+export function porche(): { grupo: Group; animar: (t: number) => void } {
+  const nevada = nube(350, (i) => [3.2 + (ruido(i, 3, 8) - 0.5) * 9, ruido(i, 4, 8) * 7, 11.4 + ruido(i, 5, 8) * 7], 0.045);
+  const copos = [nevada, nevada.clone()];
+  const bombilla = new Vector3(5.1, SUELO + cm(300), 13.6);
+  const grupo = new Group().add(
+    copias(losa(), Array.from({ length: 9 }, (_, i): Sitio => ({ p: [3.2, SUELO + 0.02, 11.7 + i * 1.18] }))),
+    uno(farol(), [bombilla.x, SUELO, bombilla.z], Math.PI),
+    halos([bombilla], [new Color("#ffb860")], 0.9, 0.35),
+    uno(muneco(), [0.6, SUELO, 14.5], Math.PI - 0.4),
+    ...[0, 1, 2].map((v) => copias(pino(v, 0.17), [
+      { p: [-6 + v * 9, SUELO, 24 + v * 3], e: 1.5 + v * 0.3 }, { p: [11 - v * 8, SUELO, 33], e: 2 },
+    ])),
+    copias(loma(), [[1, 13], [5.6, 12.6], [-0.5, 18], [7, 17]].map(([x, z]): Sitio => ({ p: [x, SUELO, z], e: 0.9 }))),
+    ...copos,
+  );
+  grupo.traverse((o) => (o.raycast = () => {}));
+  return { grupo, animar: (t) => copos.forEach((c, i) => (c.position.y = i * 7 - ((t * 0.5) % 7))) };
+}

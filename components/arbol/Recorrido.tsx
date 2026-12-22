@@ -8,10 +8,12 @@ import { crearCaminante, crearMotor, girarVista, levantarse, saltar, type Motor 
 import {
   aterrizaje, casetera, chimenea, estaCallado, golpecito, interruptorClic, paso, porDistancia, ronroneo, salto,
   sentarse, silenciar, sorbo,
-  brillo, brisa, cascabeles, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
+  brillo, brisa, cascabeles, toctoc, rechinar, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
 } from "@/lib/arbol/sonido";
 import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS, type Animacion } from "@/lib/arbol/animacion";
 import CuadroFoto from "./CuadroFoto";
+import LectorLibro from "./LectorLibro";
+import type { Dia } from "@/lib/arbol/libros";
 import PapaNoel from "./PapaNoel";
 import { acercarRadio, pausarRadio, silenciarRadio } from "@/lib/arbol/radio";
 import Radio from "./Radio";
@@ -41,9 +43,11 @@ type Props = {
   pausado: boolean;
   /** Cambios que comparten todos: lámpara, fotos de los cuadros, regalo. */
   alConfigurar: (cambios: Partial<Estado["config"]>) => void;
+  /** El vecino dejó un regalo: se suma a los del árbol. */
+  alRecibirRegalo: () => void;
 };
 
-export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, alVerPelicula, pausado, alConfigurar }: Props) {
+export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, alVerPelicula, pausado, alConfigurar, alRecibirRegalo }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
   const [caminante] = useState(crearCaminante);
@@ -57,12 +61,19 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   const [cuadro, setCuadro] = useState<string | null>(null);
   const [noel, setNoel] = useState(false);
   const [regalo, setRegalo] = useState<string | null>(null);
+  const [lectura, setLectura] = useState<{ numero: number; total: number } | null>(null);
+  const [frases, setFrases] = useState<Dia[]>([]);
   const [tercera, setTercera] = useState(false);
   const [sonido, setSonido] = useState(() => !estaCallado());
   const quieto = useRef(false);
   const puesta = estado.cine?.puesta ?? null;
   const arrastre = useRef<{ x: number; y: number; recorrido: number } | null>(null);
   const foto = estado.fotos.find((f) => f.id === fotoAbierta);
+  // Referencia estable: el motor avisa más tarde, con el estado que haya entonces.
+  const recibir = useRef(alRecibirRegalo);
+  useEffect(() => {
+    recibir.current = alRecibirRegalo;
+  }, [alRecibirRegalo]);
 
   useEffect(() => {
     dialogo.current?.showModal();
@@ -70,9 +81,21 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     nuevo.conTalla(tallar);
     nuevo.conPagina(pagina);
     nuevo.conRegalo(estallido);
+    nuevo.conVisita(() => recibir.current());
     setMotor(nuevo);
     return nuevo.destruir;
   }, [caminante]);
+
+  // Las frases de cada día, para llenar los libros.
+  useEffect(() => {
+    fetch("/api/arbol/libros")
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setFrases)
+      .catch((error) => console.error("No se pudieron traer las frases:", error));
+  }, []);
+  useEffect(() => {
+    motor?.ponerFrases(frases);
+  }, [motor, frases]);
 
   useEffect(() => {
     motor?.actualizar({ estado, seleccion: null, arrastrada: null, borrador: null });
@@ -84,7 +107,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   }, [motor, puesta, estado]);
 
   // Con un panel abierto se pierden los "soltar tecla": sin esto seguiría andando solo.
-  const detenido = pausado || radio || noel || regalo !== null || cuadro !== null || fotoAbierta !== null;
+  const detenido = pausado || radio || noel || lectura !== null || regalo !== null || cuadro !== null || fotoAbierta !== null;
   useEffect(() => {
     quieto.current = detenido;
     if (detenido) caminante.pasos.clear();
@@ -229,7 +252,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     }
     if (cosa) {
       if (cosa === "video") casetera();
-      void motor!.usar(cosa).then(({ aviso: pista, cinta, hecho, cambio, cuadro: elegido }) => {
+      void motor!.usar(cosa).then(({ aviso: pista, cinta, hecho, cambio, cuadro: elegido, libro: tomo }) => {
         if (pista) setAviso(pista);
         if (hecho === "abrir" || hecho === "cerrar") setAviso(hecho === "abrir" ? "Que respire la casa" : "Ventana cerrada");
         if (cambio) {
@@ -242,10 +265,22 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
           // Se deja ver el balanceo antes de abrir.
           window.setTimeout(() => setCuadro(elegido), 900);
         }
+        if (hecho === "puerta") {
+          toctoc();
+          window.setTimeout(rechinar, 900);
+          window.setTimeout(() => {
+            cascabeles();
+            setAviso("«¡Feliz Navidad! Les traje una cosita.»");
+          }, 3200);
+          window.setTimeout(() => setAviso("El regalo ya está bajo el árbol"), 7000);
+          window.setTimeout(rechinar, 8500);
+        }
         if (hecho === "estrella") brillo();
-        if (hecho === "libro") {
+        if (tomo) {
           madera();
           window.setTimeout(pagina, 1700);
+          // Primero se saca y se abre; después se lee con calma.
+          window.setTimeout(() => setLectura(tomo), 3200);
         }
         // Suena cuando el leño toca las brasas.
         if (hecho === "fuego") window.setTimeout(lena, 1750);
@@ -345,7 +380,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       <details className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] max-w-56 text-right text-xs">
         <summary className="boton-arbol list-none">Controles</summary>
         <div className="mt-2 flex flex-col gap-2 rounded-2xl border border-white/15 bg-[#040d24]/90 p-3 text-left">
-          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; salta con la barra espaciadora. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, los libros, las ventanas, la copa del árbol o el interruptor. Y mira las medias de la chimenea.</p>
+          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; salta con la barra espaciadora. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, los libros, las ventanas, la puerta, la copa del árbol o el interruptor. Y mira las medias de la chimenea.</p>
           <label className="flex flex-col gap-1">
             Sensibilidad
             <input type="range" min="0.4" max="2" step="0.1" value={ajustes.sensibilidad}
@@ -395,6 +430,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
           alCerrar={() => setRegalo(null)}
         />
       )}
+      {lectura && <LectorLibro dias={frases} {...lectura} alPasar={pagina} alCerrar={() => setLectura(null)} />}
       {cuadro !== null && (
         <CuadroFoto
           titulo="🖼️ Cuadro"

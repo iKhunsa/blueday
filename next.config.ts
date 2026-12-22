@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // content/frases.md se lee con fs en runtime (ISR); sin esto Vercel puede
   // no incluirlo en el bundle serverless y la página caería al fallback.
-  outputFileTracingIncludes: { "/": ["./content/**"] },
+  outputFileTracingIncludes: { "/": ["./content/**"], "/api/arbol/libros": ["./content/**"] },
   async headers() {
     return [
       {

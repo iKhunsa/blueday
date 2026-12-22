@@ -4,7 +4,7 @@ import { AdditiveBlending, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneG
 import type { Zona } from "@/lib/arbol/caminar";
 import { ruido } from "@/lib/arbol/voxel/rejilla";
 import { cascanueces, cuadro, festonVentana, lampara, perchero, planta, reloj } from "./adornos";
-import { exterior } from "./exterior";
+import { exterior, porche } from "./exterior";
 import { gato } from "./gato";
 import { gatoNegro } from "./gatoNegro";
 import { radioSala, rinconTele, taza } from "./interactivos";
@@ -26,6 +26,8 @@ export type Escenario3D = {
   avivar?: () => void;
   lampara?: (encendida: boolean) => void;
   cascanueces?: (bailar: boolean) => void;
+  /** 0 cerrada, 1 abierta del todo. */
+  puerta?: (cuanto: number) => void;
   /** El gorro que cuelga del perchero. */
   gorro?: Group;
   talla?: ReturnType<typeof tocon>;
@@ -149,6 +151,10 @@ function sala(): Escenario3D {
   const fuera = exterior();
   const tecla = interruptor();
   const michi = gato();
+  const entrada = puerta();
+  const fueraPorche = porche();
+  // Solo se dibuja con la puerta abierta.
+  fueraPorche.grupo.visible = false;
   const paseante = gatoNegro();
   Object.assign(michi.grupo.userData, { lomo: 0.335, frente: true, acariciar: michi.acariciar });
   // Las tres ventanas: su hoja, y la luz que dejan entrar.
@@ -217,8 +223,12 @@ function sala(): Escenario3D {
     en(nombrar(cuadro("corazon", 0.4, 0.4), "c6"), X - 0.16, 3.2, 8.7, -Math.PI / 2),
   );
   const frente = new Group().add(
-    en(pared(2 * X), 0, 0, Z1, Math.PI),
-    en(puerta(), 3.2, 0, Z1 - 0.22, Math.PI),
+    // La pared de entrada, en dos tramos y un dintel: deja el hueco de la puerta.
+    en(pared(X + 2.1), (2.1 - X) / 2, 0, Z1, Math.PI),
+    en(pared(X - 4.3), (X + 4.3) / 2, 0, Z1, Math.PI),
+    bloque([2.2, ALTO_SALA - 4.35, 0.16], [3.2, (ALTO_SALA + 4.35) / 2, Z1], liso("#47202a", { roughness: 0.92 })),
+    en(entrada.grupo, 3.2, 0, Z1 - 0.22, Math.PI),
+    fueraPorche.grupo,
     en(tecla.grupo, 1.55, 1.95, Z1 - 0.2, Math.PI),
     asiento(en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI), -2.8, 9.5, 0),
     en(mesita(), 0, 0, 9.9, 2.8),
@@ -255,6 +265,7 @@ function sala(): Escenario3D {
       fuego.animar(t);
       fuera.animar(t);
       michi.animar(t);
+      if (fueraPorche.grupo.visible) fueraPorche.animar(t);
       paseante.animar(t);
       // Las hojas giran despacio hasta donde toque.
       const dt = Math.min(0.05, Math.max(0, t - antes));
@@ -279,6 +290,10 @@ function sala(): Escenario3D {
     lampara: pie.encender,
     cascanueces: soldado.comer,
     gorro: colgador.gorro,
+    puerta(cuanto) {
+      entrada.abrir(cuanto);
+      fueraPorche.grupo.visible = cuanto > 0.01;
+    },
     talla: taller,
     taza: chocolatada,
     rincon,
