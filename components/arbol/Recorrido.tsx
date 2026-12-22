@@ -8,7 +8,7 @@ import { bajarDelTrineo, crearCaminante, crearMotor, girarVista, levantarse, sal
 import {
   aterrizaje, casetera, chimenea, estaCallado, golpecito, interruptorClic, paso, porDistancia, ronroneo, salto,
   sentarse, silenciar, sorbo,
-  brillo, brisa, cascabeles, toctoc, pisadaLadron, musicaDuendes, pasoDuende, cerilla, soplo, abrirPuerta, cerrarPuerta, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
+  brillo, brisa, cascabeles, toctoc, pisadaLadron, musicaDuendes, cerilla, soplo, abrirPuerta, cerrarPuerta, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
 } from "@/lib/arbol/sonido";
 import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS, type Animacion } from "@/lib/arbol/animacion";
 import CuadroFoto from "./CuadroFoto";
@@ -383,16 +383,25 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
           const luego = (s: number, que: () => void) => void window.setTimeout(que, s * 1000);
           musicaDuendes();
           abrirPuerta();
-          // Sus pisadas: al entrar y salir, a paso ligero; bailando, a compás.
-          const TONOS = [0.9, 1.15, 1, 1.3];
+          // Sus pisadas y saltos suenan como los tuyos.
           const pisar = (desde: number, hasta: number, cada: number) => {
-            for (let s = desde, n = 0; s < hasta; s += cada, n++) luego(s, () => pasoDuende(TONOS[n % 4]));
+            for (let s = desde; s < hasta; s += cada) luego(s, paso);
+          };
+          const brincar = (desde: number, vuelo: number) => {
+            luego(desde, salto);
+            luego(desde + vuelo, aterrizaje);
           };
           pisar(1, 4.6, 0.19);
-          pisar(BAILE.ola, BAILE.ronda, 0.29);
+          // En la ola salta uno detrás de otro (el mismo compás que la animación).
+          [0, 1, 2, 3].forEach((i) => {
+            for (let t = BAILE.ola + i * 0.248; t < BAILE.ronda; t += 1 / 0.9) if (t >= BAILE.ola) brincar(t, 0.55);
+          });
           pisar(BAILE.ronda, BAILE.solo(0), 0.25);
+          brincar(BAILE.solo(0), 1.4);
+          brincar(BAILE.solo(3) + 0.3, 0.9);
           pisar(BAILE.solo(0), BAILE.final, 0.5);
-          [0, 0.6, 1.2].forEach((s) => [0, 1, 2, 3].forEach((i) => luego(BAILE.final + s + i * 0.02, () => pasoDuende(TONOS[i]))));
+          brincar(BAILE.final, 0.6);
+          brincar(BAILE.final + 0.6, 0.6);
           pisar(BAILE.salen, BAILE.dura - 1.5, 0.19);
           [1, BAILE.ola, BAILE.ronda + 1.6, BAILE.solo(1), BAILE.solo(3), BAILE.final].forEach((t) => luego(t, () => cascabeles(0.22)));
           luego(4.6, cerrarPuerta);
