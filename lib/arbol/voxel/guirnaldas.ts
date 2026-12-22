@@ -1,121 +1,158 @@
-// Guirnaldas como sartas de "eslabones" de vóxeles que se repiten a lo largo del trazo.
-import { caja, esfera, fundir, ruido, type Voxel } from "./voxel";
+// Cada guirnalda es una sarta de eslabones modelados con su eje en +X.
+// Medidas en unidades del mundo.
+import { banda, caja, capsula, cortar, curva, esfera, unir } from "./formas.ts";
+import { ORO } from "./modelo.ts";
+import { ruido, voxelizar, type Material, type Parte, type Rejilla, type Vec3 } from "./rejilla.ts";
+
+export type Eslabon = { rejilla: () => Rejilla; /** Largo que ocupa a lo largo del hilo. */ largo: number };
 
 export type Guirnalda = {
   nombre: string;
-  /** Variantes que se alternan en orden. */
-  eslabones: Voxel[][];
-  /** Tamaño del vóxel en el mundo y distancia entre eslabones en el lienzo. */
-  lado: number;
-  paso: number;
-  /** Cómo gira cada eslabón alrededor del hilo, en radianes. */
+  eslabones: Eslabon[];
+  /** Hueco entre eslabones; negativo en las estructuras continuas, que deben solaparse. */
+  hueco: number;
+  /** Giro de cada eslabón alrededor del hilo (radianes). */
   vuelta: (i: number) => number;
-  metalica?: boolean;
-  hilo?: string;
+  hilo?: { color: string; radio: number };
+  /** Cuánto cuelgan los festones. */
+  caida: number;
 };
 
-const DIRECCIONES = [-1, 0, 1]
-  .flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z] as const)))
-  .filter(([x, y, z]) => x || y || z);
+const perezoso = (lado: number, partes: () => Parte[]) => {
+  let r: Rejilla | null = null;
+  return () => (r ??= voxelizar(lado, partes()));
+};
 
-/** Mechón de oropel: hebras que salen del centro en tres tonos. */
-function mechon(colores: string[], semilla: number): Voxel[] {
-  const hebras = DIRECCIONES.flatMap(([dx, dy, dz], i) => {
-    const largo = 2 + Math.floor(ruido(i, semilla, 1) * 4);
-    const c = colores[Math.floor(ruido(i, semilla, 2) * colores.length)];
-    return Array.from({ length: largo }, (_, k) => ({ x: dx * k, y: dy * k, z: dz * k, c }));
-  });
-  return fundir(esfera(1.6, () => colores[0]), hebras);
-}
-
-const oropel = (nombre: string, colores: string[]): Guirnalda => ({
-  nombre,
-  eslabones: [1, 2, 3, 4, 5].map((s) => mechon(colores, s)),
-  lado: 0.02,
-  paso: 4,
-  vuelta: (i) => i * 2.4,
-  metalica: true,
+const bolita = (d: number, c: string, m: Material, facetada = false): Eslabon => ({
+  largo: d,
+  // Ocho vóxeles de diámetro: redonda, no en cruz.
+  rejilla: perezoso(d / 8, () => {
+    const bola = esfera([0, 0, 0], d / 2 - d / 22);
+    return [{ f: facetada ? cortar(bola, caja([0, 0, 0], [d * 0.4, d * 0.4, d * 0.4], d * 0.1)) : bola, c, m }];
+  }),
 });
 
-/** Bolita con su punto de luz arriba a la izquierda. */
-const cuenta = (radio: number, color: string, brillo: string) =>
-  esfera(radio, (x, y, z) =>
-    Math.hypot(x + radio / 2.4, y - radio / 2.4, z - radio / 1.4) <= radio / 2.4 ? brillo : color,
-  );
+/** Palomita: varios bultos pequeños pegados. */
+const palomita = (semilla: number): Eslabon => ({
+  largo: 0.046,
+  rejilla: perezoso(0.0072, () =>
+    Array.from({ length: 5 }, (_, i): Parte => {
+      const c = [0, 1, 2].map((k) => (ruido(semilla, i, k) - 0.5) * 0.022) as Vec3;
+      return { f: esfera(c, 0.0105 + ruido(i, semilla, 4) * 0.004), c: ruido(i, semilla, 7) > 0.7 ? "#e7c98f" : "#f3ead6", m: "mate" };
+    }),
+  ),
+});
 
-/** Grumo irregular, como una palomita. */
-const palomita = (semilla: number) =>
-  esfera(3.4, (x, y, z) => (ruido(x + semilla, y, z) > 0.75 ? "#f2d99a" : "#fff6e0")).filter(
-    (v) => Math.hypot(v.x, v.y, v.z) < 2.2 || ruido(v.x, v.y + semilla, v.z) > 0.45,
-  );
+/** Tramo de oropel: alma flexible y fibras cortas en abanico. */
+const mechon = (semilla: number, tonos: [string, string]): Eslabon => ({
+  // Vóxel algo mayor y paso más largo: es la guirnalda con más piezas.
+  largo: 0.044,
+  rejilla: perezoso(0.0125, () => {
+    const fibras = Array.from({ length: 10 }, (_, i): Parte => {
+      const a = i * 2.39996 + semilla;
+      const x = (ruido(i, semilla, 1) - 0.5) * 0.042;
+      const l = 0.034 + ruido(i, semilla, 2) * 0.012;
+      return {
+        f: capsula([x, 0, 0], [x + (ruido(i, semilla, 3) - 0.5) * 0.02, Math.cos(a) * l, Math.sin(a) * l], 0.006),
+        c: tonos[i % 2], m: "satinado",
+      };
+    });
+    return [...fibras, { f: capsula([-0.026, 0, 0], [0.026, 0, 0], 0.018), c: tonos[0], m: "satinado" }];
+  }),
+});
 
-/** Argolla de papel: un marco ovalado. */
-function argolla(color: string, sombra: string): Voxel[] {
-  const salida: Voxel[] = [];
-  for (let x = -6; x <= 6; x++)
-    for (let y = -4; y <= 4; y++) {
-      const d = (x / 6.4) ** 2 + (y / 4.4) ** 2;
-      if (d <= 1 && d >= 0.42) salida.push(...caja(x, y, -1, 1, 1, 2, y < 0 ? sombra : color));
-    }
-  return salida;
-}
+const oropel = (nombre: string, tonos: [string, string]): Guirnalda => ({
+  nombre,
+  eslabones: [1, 2, 3, 4].map((s) => mechon(s, tonos)),
+  hueco: -0.008,
+  vuelta: (i) => i * 2.39996,
+  caida: 0.11,
+});
 
-/** Tramo de cinta plana con ribete dorado. */
-const cinta = fundir(
-  caja(-3, -4, 0, 7, 9, 1, "#c8243c"),
-  caja(-3, 0, 0, 7, 1, 1, "#e8485c"),
-  caja(-3, 4, 0, 7, 1, 2, "#ffd36b"),
-  caja(-3, -4, 0, 7, 1, 2, "#ffd36b"),
-);
+/** Tramo de cinta: cara, revés más oscuro y ribetes dorados. */
+const tramoCinta: Eslabon = {
+  largo: 0.036,
+  rejilla: perezoso(0.006, () => [
+    { f: caja([0, 0, 0.003], [0.024, 0.048, 0.003]), c: "#b11112", m: "tela" },
+    { f: caja([0, 0, -0.003], [0.024, 0.048, 0.003]), c: "#6d0f14", m: "tela" },
+    { f: unir(caja([0, 0.048, 0], [0.024, 0.005, 0.006]), caja([0, -0.048, 0], [0.024, 0.005, 0.006])), c: ORO, m: "metal" },
+  ]),
+};
+
+const LARGO_ARGOLLA = 0.124;
+const PAPEL = 0.006;
+
+/** Argolla de papel hueca: una tira cerrada en forma de estadio. */
+const argolla = (color: string): Eslabon => ({
+  largo: LARGO_ARGOLLA,
+  rejilla: perezoso(PAPEL, () => {
+    const radio = 0.034, recto = LARGO_ARGOLLA / 2 - radio;
+    const puntos = curva((t): Vec3 => {
+      const a = t * Math.PI * 2;
+      return [Math.cos(a) * radio + Math.sign(Math.round(Math.cos(a) * 1e6)) * recto, Math.sin(a) * radio, 0];
+    }, 40);
+    return [{ f: banda(puntos, () => [0, 0, 1], 0.022, PAPEL), c: color, m: "mate" }];
+  }),
+});
 
 export const GUIRNALDA_MODELOS: Record<string, Guirnalda> = {
-  "oropel-oro": oropel("Oropel dorado", ["#eab04a", "#ffdd8a", "#c4851f"]),
-  "oropel-plata": oropel("Oropel plateado", ["#b9c4d4", "#f3f7ff", "#8794ab"]),
-  "oropel-rojo": oropel("Oropel rojo", ["#c8243c", "#ff6f7f", "#8f1428"]),
+  "oropel-oro": oropel("Oropel dorado", ["#d9b15f", "#f3dc9a"]),
+  "oropel-plata": oropel("Oropel plateado", ["#8d9cb0", "#e6edf5"]),
+  "oropel-rojo": oropel("Oropel rojo", ["#b11a20", "#d8444b"]),
   palomitas: {
     nombre: "Palomitas y arándanos",
-    eslabones: [palomita(1), palomita(7), cuenta(2.6, "#a3173c", "#ff7a93"), palomita(13)],
-    lado: 0.022,
-    paso: 11,
-    vuelta: (i) => i * 1.9,
-    hilo: "#8a5a35",
+    eslabones: [palomita(1), palomita(5), bolita(0.03, "#8a171d", "satinado"), palomita(9)],
+    hueco: 0.006,
+    vuelta: (i) => i * 1.7,
+    hilo: { color: "#946549", radio: 0.0028 },
+    caida: 0.1,
   },
   "cuentas-oro": {
     nombre: "Cuentas doradas",
-    eslabones: [cuenta(3.6, "#dc9d2e", "#fff0b8"), cuenta(1.8, "#b3781a", "#ffdd8a")],
-    lado: 0.022,
-    paso: 10,
+    eslabones: [bolita(0.043, "#c6a15b", "metal", true), bolita(0.028, "#96753a", "metal")],
+    hueco: 0.006,
     vuelta: () => 0,
-    metalica: true,
-    hilo: "#8a6318",
+    hilo: { color: "#96753a", radio: 0.0025 },
+    caida: 0.09,
   },
   perlas: {
     nombre: "Perlas",
-    eslabones: [cuenta(3.6, "#f1e9df", "#ffffff"), cuenta(2.4, "#e6dbea", "#ffffff")],
-    lado: 0.022,
-    paso: 10,
+    eslabones: [bolita(0.034, "#efe8dd", "nacar"), bolita(0.024, "#ddd3da", "nacar")],
+    hueco: 0.003,
     vuelta: () => 0,
-    metalica: true,
-    hilo: "#b9ab98",
+    hilo: { color: "#bfae8c", radio: 0.0018 },
+    caida: 0.09,
   },
   "cinta-roja": {
     nombre: "Cinta roja",
-    eslabones: [cinta],
-    lado: 0.022,
-    paso: 5,
-    vuelta: (i) => Math.sin(i * 0.42) * 1.15,
+    eslabones: [tramoCinta],
+    hueco: -0.006,
+    vuelta: (i) => Math.sin(i * 0.2) * 0.55,
+    caida: 0.12,
   },
   "cadena-papel": {
     nombre: "Cadena de papel",
-    eslabones: [argolla("#c8243c", "#9d1a2e"), argolla("#2f8f5b", "#226b43")],
-    lado: 0.02,
-    paso: 11,
-    vuelta: (i) => (i % 2 ? Math.PI / 2.3 : 0),
+    eslabones: [argolla("#b11112"), argolla("#285a43")],
+    // Cada argolla entra en la anterior: comparten el grosor del papel.
+    hueco: -(PAPEL * 3 + 0.004),
+    vuelta: (i) => (i % 2 ? Math.PI / 2 : 0),
+    caida: 0.1,
   },
 };
 
-/** Tres eslabones en fila, para el icono de la caja. */
-export const muestraDe = (estilo: string): Voxel[] => {
+/** Unos pocos eslabones en fila, para el icono de la caja. */
+export function muestraDe(estilo: string): Rejilla {
   const { eslabones } = GUIRNALDA_MODELOS[estilo];
-  return [0, 1, 2].flatMap((i) => eslabones[i % eslabones.length].map((v) => ({ ...v, x: v.x + i * 9 })));
-};
+  const salida: Rejilla = { lado: eslabones[0].rejilla().lado, celdas: new Map() };
+  let x = 0;
+  for (let i = 0; i < 3; i++) {
+    const e = eslabones[i % eslabones.length];
+    const r = e.rejilla();
+    for (const v of r.celdas.values()) {
+      const nx = v.x + Math.round(x / salida.lado);
+      salida.celdas.set(salida.celdas.size, { ...v, x: nx });
+    }
+    x += Math.max(e.largo, 0.03) * 1.05;
+  }
+  return salida;
+}

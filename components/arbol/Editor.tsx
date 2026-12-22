@@ -82,15 +82,15 @@ export default function Editor({ estado, cambiar, deshacer, puedeDeshacer }: Pro
             edicion={{
               seleccion,
               pincel,
-              alTocar: (punto) => {
+              alTocar: (punto, lado) => {
                 if (seleccion) setSeleccion(null);
-                else if (elegida) hacer(colgarPieza(estado, elegida, punto));
+                else if (elegida) hacer(colgarPieza(estado, elegida, punto, lado));
               },
               alTocarPieza: (pieza) => setSeleccion({ coleccion: "items", id: pieza.id }),
               alTocarTrazo: (id) => setSeleccion({ coleccion: "trazos", id }),
               alMover: (pieza) =>
                 hacer([{ t: "poner", coleccion: esFoto(pieza) ? "fotos" : "items", valor: pieza }], golpecito),
-              alDibujar: (puntos) => pincel && hacer([nuevoTrazo(pincel.clase, pincel.estilo, puntos)]),
+              alDibujar: (puntos, lado) => pincel && hacer([nuevoTrazo(pincel.clase, pincel.estilo, puntos, lado)]),
             }}
           />
         </div>
@@ -126,11 +126,11 @@ export default function Editor({ estado, cambiar, deshacer, puedeDeshacer }: Pro
           alElegir={setEleccion}
           config={estado.config}
           alConfigurar={(cambios) => hacer([{ t: "config", cambios }])}
-          alEnvolver={() => pincel && hacer(envolverArbol(pincel.clase, pincel.estilo), brillo)}
+          alEnvolver={(modo, vueltas) => pincel && hacer(envolverArbol(pincel.clase, pincel.estilo, modo, vueltas), brillo)}
           cuantasFotos={estado.fotos.length}
           alSubirFoto={async (archivo, texto) => {
             const fotoId = await subirFoto(archivo);
-            hacer([nuevaFoto(fotoId, texto, estado.fotos.length)], brillo);
+            hacer([nuevaFoto(fotoId, texto, estado.fotos.length, escenario.current?.lado())], brillo);
           }}
         />
       </div>

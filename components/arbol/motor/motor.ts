@@ -1,17 +1,23 @@
-// Renderizador: cámara, luces y reconstrucción de la escena al cambiar el estado.
+// Renderizador: cámara, luz, calidad y actualización incremental de la escena.
 import {
-  ACESFilmicToneMapping, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial,
-  Object3D, PCFSoftShadowMap, PerspectiveCamera, Plane, PointLight, Raycaster, Scene, SRGBColorSpace, Sprite,
-  Vector2, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, InstancedMesh, Mesh,
+  Object3D, PCFShadowMap, PerspectiveCamera, Plane, PMREMGenerator, PointLight, Raycaster, Scene, SRGBColorSpace,
+  Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { andar, mirar, type Paso, type Postura } from "@/lib/arbol/caminar";
 import type { Estado, Pieza, Punto, Trazo } from "@/lib/arbol/estado";
-import { PUNTA, aPantalla, escalaDe } from "@/lib/arbol/geometria";
+import { alLienzo } from "@/lib/arbol/superficie";
+import { follaje } from "@/lib/arbol/voxel/follaje";
+import { ALTURA_OJOS } from "@/lib/arbol/unidades";
 import { arbol } from "./arbol3d";
-import { APERTURA_CAMINANDO, type Caminante } from "./caminar";
-import { mallaPieza, pieza, tramo, type Tramo } from "./colgantes";
+import { liberar, pieza, punta, tramo, type Objeto } from "./colgantes";
 import { escenario, type Escenario3D } from "./decorado";
-import { MATERIAL_ELEGIDO, MATERIAL_METAL, MATERIAL_VOXEL } from "./malla";
-import { CAMARA, lienzoDeFrente, lienzoDeSuelo, mundoX, mundoY, radioArbol } from "./mundo";
+import { MATERIAL_ELEGIDO, MATERIAL_VOXEL } from "./malla";
 
 export type Vista = {
   estado: Estado;
@@ -21,105 +27,173 @@ export type Vista = {
   borrador: Omit<Trazo, "id"> | null;
 };
 
-export type Toque = { punto: Punto; pieza: string | null; trazo: string | null };
+export type Toque = { punto: Punto; pieza: string | null; trazo: string | null; lado: number };
+
+export type Calidad = "baja" | "media" | "alta";
+const PERFILES: Record<Calidad, { dpr: number; sombra: number; bloom: boolean; reflejos: boolean; fps: number }> = {
+  baja: { dpr: 1, sombra: 0, bloom: false, reflejos: false, fps: 24 },
+  media: { dpr: 1.25, sombra: 1024, bloom: true, reflejos: true, fps: 60 },
+  alta: { dpr: 1.75, sombra: 2048, bloom: true, reflejos: true, fps: 60 },
+};
+
+export const calidadGuardada = (): Calidad => {
+  const v = localStorage.getItem("arbol-calidad");
+  return v === "baja" || v === "alta" ? v : "media";
+};
 
 const FORMATO = 600 / 720;
+/** Vertical, unos 45 mm en formato 36×24: la perspectiva de un objetivo normal. */
 const APERTURA = 30;
+const APERTURA_ANDANDO = 68;
+const MIRA = new Vector3(0, 2.9, 0);
+const DISTANCIA = 13.1;
 
-/** Libera lo creado en cada reconstrucción (las geometrías de catálogo se reutilizan). */
-function vaciar(grupo: Group) {
-  grupo.traverse((objeto) => {
-    if (objeto instanceof Sprite) objeto.material.dispose();
-    if (objeto instanceof Mesh && objeto.material instanceof MeshBasicMaterial && objeto.material.visible) {
-      objeto.material.dispose();
-    }
-    if (objeto instanceof InstancedMesh) objeto.dispose();
-  });
-  grupo.clear();
-}
+export type Caminante = {
+  postura: Postura;
+  pasos: Set<Paso>;
+  sensibilidad: number;
+  invertirY: boolean;
+  balanceo: boolean;
+};
 
-function resaltar(objeto: Object3D) {
-  objeto.traverse((o) => {
-    if (o instanceof Mesh && (o.material === MATERIAL_VOXEL || o.material === MATERIAL_METAL)) {
-      o.material = MATERIAL_ELEGIDO;
-    }
-  });
-}
+export const crearCaminante = (): Caminante => ({
+  postura: { x: 0, z: 7.5, rumbo: 0, cabeceo: -0.05 },
+  pasos: new Set(),
+  sensibilidad: 1,
+  invertirY: false,
+  balanceo: true,
+});
+
+export const girarVista = (c: Caminante, dx: number, dy: number) => {
+  c.postura = mirar(c.postura, dx, dy, c.sensibilidad, c.invertirY);
+};
 
 const buscar = (objeto: Object3D | null, clave: string): string | null =>
   objeto ? (objeto.userData[clave] ?? buscar(objeto.parent, clave)) : null;
 
+function resaltar(objeto: Object3D, activo: boolean) {
+  objeto.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    if (o.material === (activo ? MATERIAL_VOXEL : MATERIAL_ELEGIDO)) o.material = activo ? MATERIAL_ELEGIDO : MATERIAL_VOXEL;
+  });
+}
+
 /** Con `caminante` la cámara es en primera persona; sin él, la fija del editor. */
-export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante) {
-  const renderizador = new WebGLRenderer({ canvas: lienzo, antialias: true });
-  renderizador.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-  renderizador.outputColorSpace = SRGBColorSpace;
-  renderizador.toneMapping = ACESFilmicToneMapping;
-  renderizador.toneMappingExposure = 1.1;
-  renderizador.shadowMap.enabled = true;
-  renderizador.shadowMap.type = PCFSoftShadowMap;
+export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, calidad: Calidad = calidadGuardada()) {
+  const perfil = PERFILES[calidad];
+  const render = new WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: "high-performance" });
+  render.setPixelRatio(Math.min(window.devicePixelRatio, perfil.dpr));
+  render.outputColorSpace = SRGBColorSpace;
+  render.toneMapping = ACESFilmicToneMapping;
+  render.toneMappingExposure = 0.95;
+  render.shadowMap.enabled = perfil.sombra > 0;
+  render.shadowMap.type = PCFShadowMap;
+  // Las sombras solo cambian al cambiar la escena, no en cada fotograma.
+  render.shadowMap.autoUpdate = false;
 
   const escena = new Scene();
-  const camara = new PerspectiveCamera(caminante ? APERTURA_CAMINANDO : APERTURA, FORMATO, 0.1, 80);
-  camara.position.set(...CAMARA);
-  camara.lookAt(0, 2.85, 0);
+  const camara = new PerspectiveCamera(caminante ? APERTURA_ANDANDO : APERTURA, FORMATO, 0.1, 90);
 
-  // Cálida desde arriba, principal con sombras, relleno de frente y contraluz frío
-  // que despega el árbol de la pared.
-  const cielo = new HemisphereLight("#fff1df", "#4a3020", 1);
-  const sol = new DirectionalLight("#ffd9a8", 2);
+  if (perfil.reflejos) {
+    const pmrem = new PMREMGenerator(render);
+    const sala = new RoomEnvironment();
+    escena.environment = pmrem.fromScene(sala, 0.04).texture;
+    escena.environmentIntensity = 0.3;
+    sala.dispose();
+    pmrem.dispose();
+  }
+
+  const cielo = new HemisphereLight("#ffe2a6", "#3a2418", 0.9);
+  const sol = new DirectionalLight("#ffd9ab", 1.9);
   sol.position.set(-4, 8, 7);
-  sol.castShadow = true;
-  sol.shadow.mapSize.set(2048, 2048);
-  Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 8, bottom: -4 });
-  sol.shadow.bias = -0.0005;
-  sol.shadow.normalBias = 0.03;
-  sol.shadow.radius = 3;
-  const relleno = new DirectionalLight("#ffe6cc", 0.45);
+  sol.castShadow = perfil.sombra > 0;
+  if (perfil.sombra) sol.shadow.mapSize.set(perfil.sombra, perfil.sombra);
+  Object.assign(sol.shadow.camera, { left: -8, right: 8, top: 9, bottom: -5, near: 1, far: 26 });
+  sol.shadow.bias = -0.0004;
+  sol.shadow.normalBias = 0.02;
+  sol.shadow.radius = 4;
+  const relleno = new DirectionalLight("#ffe6cc", 0.25);
   relleno.position.set(3, 3, 9);
-  const contraluz = new DirectionalLight("#8fb8ff", 1);
-  contraluz.position.set(5, 6, -5);
-  // Resplandor cálido de las luces del árbol sobre las ramas, por todos lados.
-  // Lámparas de rincón, solo al recorrer: en el editor el fondo no debe competir con el árbol.
-  const lamparas = caminante
-    ? [[-5, 4, 6], [5, 4, 6], [5, 4, 0]].map(([x, y, z]) => {
-        const luz = new PointLight("#ffcf8a", 14, 11, 1.6);
-        luz.position.set(x, y, z);
-        return luz;
-      })
-    : [];
-  const resplandor = [[0, 1.4, 2.4], [0, 3, 2], [0, 4.4, 1.6], [0, 2, -2.4]].map(([x, y, z]) => {
-    const luz = new PointLight("#ffc073", 0, 4, 1.5);
+  // Luz nocturna de las ventanas: despega la silueta de la pared.
+  const contraluz = new DirectionalLight("#8eaec8", 1.1);
+  contraluz.position.set(-6, 5, -4);
+  const punto = (color: string, x: number, y: number, z: number, alcance = 4) => {
+    const luz = new PointLight(color, 0, alcance, 1.6);
     luz.position.set(x, y, z);
     return luz;
-  });
+  };
+  // Resplandor cálido de las luces del árbol, agrupado en pocos puntos.
+  const resplandor = [punto("#f1b56b", 0, 1.6, 2.4), punto("#f1b56b", -1.6, 3, -0.8), punto("#f1b56b", 1.4, 3.6, 0.8), punto("#f1b56b", 0, 2, -2.3)];
+  const lamparas = caminante ? [punto("#f1b56b", -4.5, 4.5, 7, 12), punto("#f1b56b", 4.5, 4.5, 6, 12), punto("#f1b56b", 4.5, 4.5, 0, 11)] : [];
+  lamparas.forEach((l) => (l.intensity = 16));
 
   const decorado = new Group();
   const colgado = new Group();
   escena.add(cielo, sol, relleno, contraluz, ...resplandor, ...lamparas, decorado, colgado);
 
+  let composicion: EffectComposer | null = null;
+  if (perfil.bloom) {
+    composicion = new EffectComposer(render, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
+    composicion.addPass(new RenderPass(escena, camara));
+    // Umbral alto: solo recoge llamas y bombillas, no difumina los vóxeles.
+    composicion.addPass(new UnrealBloomPass(new Vector2(1, 1), 0.3, 0.3, 1.05));
+    composicion.addPass(new OutputPass());
+  }
+
   let fondo: Escenario3D | null = null;
-  let tramos: Tramo[] = [];
-  let claveDecorado = "";
+  let claveFondo = "";
+  let claveArbol = "";
+  let arbolActual: Group | null = null;
+  let radioTronco = 1.5;
   let vista: Vista | null = null;
-  let radioTronco = 2.5;
+  let acercamiento = 1;
+  /** Giro del árbol, en radianes. */
+  let torno = 0;
   let antes = 0;
+  let pendiente = true;
+  let balanceo = 0;
+  // Lo colgado, por identificador: solo se rehace lo que cambia.
+  const objetos = new Map<string, { firma: string; objeto: Objeto }>();
+
+  const pintar = () => (composicion ? composicion.render() : render.render(escena, camara));
+
+  const colocarCamara = () => {
+    if (caminante) return;
+    const d = DISTANCIA * acercamiento;
+    camara.position.set(0, MIRA.y + (1.35 * d) / DISTANCIA, d);
+    camara.lookAt(MIRA);
+  };
+  colocarCamara();
 
   const quieto = window.matchMedia("(prefers-reduced-motion: reduce)");
-  renderizador.setAnimationLoop((ms) => {
+  render.setAnimationLoop((ms) => {
     const t = ms / 1000;
     const dt = Math.min(0.05, t - antes);
+    // En calidad baja se dibuja menos veces por segundo.
+    if (!pendiente && t - antes < 1 / perfil.fps - 0.002) return;
     antes = t;
-    if (caminante && fondo) caminante.avanzar(camara, dt, fondo.limites, radioTronco, quieto.matches);
-    fondo?.animar(quieto.matches ? 0 : t);
-    tramos.forEach((tr) => tr.animar(quieto.matches ? 0 : t));
-    renderizador.render(escena, camara);
+    pendiente = false;
+    if (caminante && fondo) {
+      const previa = caminante.postura;
+      caminante.postura = andar(previa, caminante.pasos, dt, fondo.zona, radioTronco);
+      const andando = previa !== caminante.postura;
+      if (andando && caminante.balanceo && !quieto.matches) balanceo += dt * 8;
+      const p = caminante.postura;
+      camara.position.set(p.x, ALTURA_OJOS + Math.sin(balanceo) * 0.035, p.z);
+      camara.rotation.set(p.cabeceo, p.rumbo, 0, "YXZ");
+    }
+    const reloj = quieto.matches ? 0 : t;
+    fondo?.animar(reloj);
+    objetos.forEach(({ objeto }) => objeto.animar?.(reloj));
+    pintar();
   });
 
   const observador = new ResizeObserver(() => {
     const { clientWidth: ancho, clientHeight: alto } = lienzo;
     if (!ancho || !alto) return;
-    renderizador.setSize(ancho, alto, false);
+    render.setSize(ancho, alto, false);
+    composicion?.setPixelRatio(render.getPixelRatio());
+    composicion?.setSize(ancho, alto);
     camara.aspect = ancho / alto;
     // En el editor se encuadra lo mismo en cualquier proporción: si es más alta, se abre en vertical.
     if (!caminante) {
@@ -127,62 +201,115 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante) {
       camara.fov = (2 * Math.atan(Math.tan((APERTURA * Math.PI) / 360) * sobra) * 180) / Math.PI;
     }
     camara.updateProjectionMatrix();
+    pendiente = true;
   });
   observador.observe(lienzo);
 
+  const quitar = (id: string) => {
+    const previo = objetos.get(id);
+    if (!previo) return;
+    colgado.remove(previo.objeto.grupo);
+    liberar(previo.objeto.grupo);
+    objetos.delete(id);
+  };
+
   function actualizar(nueva: Vista) {
     vista = nueva;
-    const { config } = nueva.estado;
-    const escala = escalaDe(config);
+    const { config, items, fotos, trazos } = nueva.estado;
+    let sombras = false;
 
-    // El árbol y la sala solo se rehacen si cambian; lo colgado, siempre.
-    const clave = [config.forma, config.tamano, config.falda, config.escena].join();
-    if (clave !== claveDecorado) {
-      claveDecorado = clave;
-      decorado.traverse((o) => o instanceof Mesh && o.geometry.dispose());
-      vaciar(decorado);
+    const fondoNuevo = config.escena;
+    if (fondoNuevo !== claveFondo) {
+      claveFondo = fondoNuevo;
+      if (fondo) decorado.remove(fondo.grupo, fondo.frente);
       fondo = escenario(config.escena);
       fondo.frente.visible = caminante !== undefined;
-      decorado.add(fondo.grupo, fondo.frente, arbol(config, escala));
-      escena.background = new Color(config.escena === "sala" ? "#2a1018" : "#0b1c3a");
-      radioTronco = radioArbol(escala.base - 30 * escala.sy, 0, escala) + 0.45;
+      decorado.add(fondo.grupo, fondo.frente);
+      escena.background = new Color(config.escena === "sala" ? "#2a1418" : "#0b1c3a");
+      sombras = true;
+    }
+    const arbolNuevo = [config.forma, config.tamano, config.falda].join();
+    if (arbolNuevo !== claveArbol) {
+      claveArbol = arbolNuevo;
+      if (arbolActual) decorado.remove(arbolActual);
+      arbolActual = arbol(config);
+      arbolActual.rotation.y = torno;
+      decorado.add(arbolActual);
+      const f = follaje(config);
+      radioTronco = 0;
+      for (let a = 0; a < 6.28; a += 0.4) radioTronco = Math.max(radioTronco, f.radio(f.base + 0.25, a));
+      radioTronco *= 0.8;
+      sombras = true;
     }
 
     const noche = config.encendido;
-    // Dentro del lugar se miran también las paredes: más luz ambiente.
-    cielo.intensity = (noche ? 0.62 : 1) + (caminante ? 0.75 : 0);
-    sol.intensity = noche ? 0.85 : 2;
-    const hayLuces = nueva.estado.trazos.some((t) => t.clase === "luz");
-    resplandor.forEach((luz) => (luz.intensity = noche && hayLuces ? 2 : 0));
+    // Al aire libre la luz es de luna: fría y más baja, o la nieve se quema.
+    const fuera = config.escena === "noche";
+    cielo.color.set(fuera ? "#d3e2f0" : "#ffe2a6");
+    sol.color.set(fuera ? "#bcd2ee" : "#ffd9ab");
+    cielo.intensity = ((noche ? 0.3 : 0.55) + (caminante ? 0.35 : 0)) * (fuera ? 0.8 : 1);
+    sol.intensity = (noche ? 0.75 : 1.45) * (fuera ? 0.6 : 1);
+    const hayLuces = trazos.some((t) => t.clase === "luz");
+    resplandor.forEach((l) => (l.intensity = noche && hayLuces ? 1.7 : 0));
 
-    vaciar(colgado);
-    for (const original of [...nueva.estado.items, ...nueva.estado.fotos]) {
-      const dato = nueva.arrastrada?.id === original.id ? nueva.arrastrada : original;
-      const objeto = pieza(dato, escala);
-      if (dato.id === nueva.seleccion) resaltar(objeto);
-      colgado.add(objeto);
-    }
-
-    const trazos = [...nueva.estado.trazos, ...(nueva.borrador ? [{ ...nueva.borrador, id: "" }] : [])];
-    tramos = trazos.map((dato) => {
-      const tr = tramo(dato, escala, config.encendido);
-      tr.grupo.userData.trazo = dato.id || null;
-      if (dato.id && dato.id === nueva.seleccion) resaltar(tr.grupo);
-      colgado.add(tr.grupo);
-      return tr;
-    });
-
-    if (config.punta) {
-      const [x, y] = aPantalla(PUNTA, escala);
-      const punta = mallaPieza(config.punta);
-      punta.position.set(mundoX(x), mundoY(y) + 0.12, 0.05);
-      colgado.add(punta);
-      if (config.encendido) {
-        const luz = new PointLight("#ffe3a3", 4, 3, 1.5);
-        luz.position.set(mundoX(x), mundoY(y) + 0.1, 0.6);
-        colgado.add(luz);
+    const arbolDe = `${config.forma}${config.tamano}`;
+    const vivos = new Set<string>();
+    const poner = (id: string, firma: string, crear: () => Objeto) => {
+      vivos.add(id);
+      if (objetos.get(id)?.firma !== firma) {
+        quitar(id);
+        const objeto = crear();
+        colgado.add(objeto.grupo);
+        objetos.set(id, { firma, objeto });
+        sombras = true;
       }
+      resaltar(objetos.get(id)!.objeto.grupo, id === nueva.seleccion);
+    };
+
+    for (const original of [...items, ...fotos]) {
+      const dato = nueva.arrastrada?.id === original.id ? nueva.arrastrada : original;
+      poner(dato.id, arbolDe + JSON.stringify(dato), () => pieza(dato, config));
     }
+    for (const dato of trazos) {
+      poner(dato.id, arbolDe + config.encendido + dato.estilo + dato.a + dato.puntos.length + dato.puntos[0], () => tramo(dato, config, config.encendido));
+    }
+    if (nueva.borrador) {
+      const b = nueva.borrador;
+      poner("borrador", String(b.puntos.length), () => tramo(b, config, config.encendido));
+    }
+    if (config.punta) {
+      const tipo = config.punta;
+      poner("punta", arbolDe + tipo + config.encendido, () => {
+        const objeto = punta(tipo, config, config.encendido);
+        if (config.encendido) {
+          const [x, y] = follaje(config).copa;
+          objeto.grupo.add(Object.assign(new PointLight("#ffe2a6", 1.6, 2.5, 1.6), { name: "halo" }));
+          objeto.grupo.getObjectByName("halo")!.position.set(x, y + 0.3, 0.4);
+        }
+        return objeto;
+      });
+    }
+    for (const id of [...objetos.keys()]) if (!vivos.has(id)) {
+      quitar(id);
+      sombras = true;
+    }
+    colgado.rotation.y = torno;
+    if (sombras) render.shadowMap.needsUpdate = true;
+    pendiente = true;
+  }
+
+  function girar(radianes: number) {
+    torno += radianes;
+    colgado.rotation.y = torno;
+    if (arbolActual) arbolActual.rotation.y = torno;
+    render.shadowMap.needsUpdate = true;
+    pendiente = true;
+  }
+
+  function acercar(factor: number) {
+    acercamiento = Math.max(0.45, Math.min(1.15, acercamiento * factor));
+    colocarCamara();
+    pendiente = true;
   }
 
   const rayo = new Raycaster();
@@ -190,32 +317,57 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante) {
   const suelo = new Plane(new Vector3(0, 1, 0), 0);
   const frontal = new Plane(new Vector3(0, 0, 1), 0);
   const corte = new Vector3();
+  /** Cara del árbol que mira a la cámara, en grados. */
+  const lado = () => ((Math.round((-torno * 180) / Math.PI) % 360) + 360) % 360;
 
   /** Qué hay bajo el puntero y a qué punto del lienzo lógico corresponde. */
   function localizar(clientX: number, clientY: number): Toque {
     const caja = lienzo.getBoundingClientRect();
     puntero.set(((clientX - caja.left) / caja.width) * 2 - 1, -((clientY - caja.top) / caja.height) * 2 + 1);
     rayo.setFromCamera(puntero, camara);
+    const hoja = arbolActual && rayo.intersectObject(arbolActual.children[0])[0];
+    // Lo que esté claramente detrás del follaje no se puede tocar.
+    const tocados = rayo.intersectObjects(colgado.children, true).filter((t) => !hoja || t.distance < hoja.distance + 0.25);
+    const de = (atributo: string) => tocados.map((t) => buscar(t.object, atributo)).find((id) => id !== null) ?? null;
 
-    const tocados = rayo.intersectObjects(colgado.children, true);
-    const de = (atributo: string) =>
-      tocados.map((t) => buscar(t.object, atributo)).find((id) => id !== null) ?? null;
-
-    const hoja = rayo.intersectObjects(decorado.children, true).find((t) => t.object.name === "arbol");
     let punto: Punto;
-    if (hoja) punto = lienzoDeFrente(hoja.point.x, hoja.point.y);
-    else if (rayo.ray.intersectPlane(frontal, corte) && corte.y >= 0) punto = lienzoDeFrente(corte.x, corte.y);
+    const config = vista!.estado.config;
+    if (hoja) punto = alLienzo([hoja.point.x, hoja.point.y, hoja.point.z], config);
+    else if (rayo.ray.intersectPlane(frontal, corte) && corte.y >= 0) punto = [300 + corte.x * 100, 650 - corte.y * 100];
     else {
       rayo.ray.intersectPlane(suelo, corte);
-      punto = lienzoDeSuelo(corte.x, corte.z);
+      punto = [300 + corte.x * 100, 560 + (corte.z - 1) * 100];
     }
-    return { punto, pieza: de("pieza"), trazo: de("trazo") };
+    return { punto, pieza: de("pieza") ?? piezaCercana(clientX, clientY, hoja ? hoja.distance : Infinity), trazo: de("trazo"), lado: lado() };
+  }
+
+  /** Margen de toque como el de un botón: los adornos miden pocos píxeles. */
+  function piezaCercana(clientX: number, clientY: number, hastaElFollaje: number): string | null {
+    const caja = lienzo.getBoundingClientRect();
+    const p = new Vector3();
+    let mejor: string | null = null;
+    let distancia = 24;
+    colgado.updateMatrixWorld();
+    for (const { objeto } of objetos.values()) {
+      const { centro, pieza } = objeto.grupo.userData as { centro?: Vector3; pieza?: string };
+      if (!centro || !pieza) continue;
+      p.copy(centro).applyMatrix4(objeto.grupo.matrixWorld);
+      // Lo que está detrás del árbol no cuenta.
+      if (p.distanceTo(camara.position) > hastaElFollaje + 0.9) continue;
+      p.project(camara);
+      const d = Math.hypot(caja.left + ((p.x + 1) / 2) * caja.width - clientX, caja.top + ((1 - p.y) / 2) * caja.height - clientY);
+      if (d < distancia) {
+        distancia = d;
+        mejor = pieza;
+      }
+    }
+    return mejor;
   }
 
   function capturar(): Promise<Blob> {
     const actual = vista;
     if (actual) actualizar({ ...actual, seleccion: null });
-    renderizador.render(escena, camara);
+    pintar();
     // toBlob copia lo dibujado en este instante, antes de volver a resaltar.
     const foto = new Promise<Blob>((resolver, rechazar) => {
       lienzo.toBlob((b) => (b ? resolver(b) : rechazar(new Error("No se pudo capturar el árbol"))), "image/png");
@@ -226,14 +378,16 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante) {
 
   function destruir() {
     observador.disconnect();
-    renderizador.setAnimationLoop(null);
-    decorado.traverse((o) => o instanceof Mesh && o.geometry.dispose());
-    vaciar(decorado);
-    vaciar(colgado);
-    renderizador.dispose();
+    render.setAnimationLoop(null);
+    [...objetos.keys()].forEach(quitar);
+    decorado.traverse((o) => o instanceof InstancedMesh && o.dispose());
+    escena.environment?.dispose();
+    composicion?.passes.forEach((p) => p.dispose());
+    composicion?.dispose();
+    render.dispose();
   }
 
-  return { actualizar, localizar, capturar, destruir };
+  return { actualizar, localizar, capturar, destruir, girar, acercar, lado, info: () => render.info };
 }
 
 export type Motor = ReturnType<typeof crearMotor>;

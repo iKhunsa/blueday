@@ -1,0 +1,2636 @@
+{
+ "piezas": [
+  {
+   "id": "roja",
+   "nombre": "Roja",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 4
+  },
+  {
+   "id": "roja",
+   "nombre": "Roja",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 3
+  },
+  {
+   "id": "roja",
+   "nombre": "Roja",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "dorada",
+   "nombre": "Dorada",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "dorada",
+   "nombre": "Dorada",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "dorada",
+   "nombre": "Dorada",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 2
+  },
+  {
+   "id": "azul",
+   "nombre": "Azul",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "azul",
+   "nombre": "Azul",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "azul",
+   "nombre": "Azul",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "verde",
+   "nombre": "Verde",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "verde",
+   "nombre": "Verde",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "verde",
+   "nombre": "Verde",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "plateada",
+   "nombre": "Plateada",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "plateada",
+   "nombre": "Plateada",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "plateada",
+   "nombre": "Plateada",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 3
+  },
+  {
+   "id": "morada",
+   "nombre": "Morada",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "morada",
+   "nombre": "Morada",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "morada",
+   "nombre": "Morada",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "rosa",
+   "nombre": "Rosa",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "rosa",
+   "nombre": "Rosa",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "rosa",
+   "nombre": "Rosa",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 2
+  },
+  {
+   "id": "naranja",
+   "nombre": "Naranja",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "naranja",
+   "nombre": "Naranja",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "naranja",
+   "nombre": "Naranja",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "turquesa",
+   "nombre": "Turquesa",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "turquesa",
+   "nombre": "Turquesa",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "turquesa",
+   "nombre": "Turquesa",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "cobre",
+   "nombre": "Cobre",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "cobre",
+   "nombre": "Cobre",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "cobre",
+   "nombre": "Cobre",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 2
+  },
+  {
+   "id": "nevada",
+   "nombre": "Nevada",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "nevada",
+   "nombre": "Nevada",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "nevada",
+   "nombre": "Nevada",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "brillante",
+   "nombre": "Brillante",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "brillante",
+   "nombre": "Brillante",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 2
+  },
+  {
+   "id": "brillante",
+   "nombre": "Brillante",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 2
+  },
+  {
+   "id": "rayada",
+   "nombre": "Rayada",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "rayada",
+   "nombre": "Rayada",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "rayada",
+   "nombre": "Rayada",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "plata-antigua",
+   "nombre": "Plata antigua",
+   "talla": "p",
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1165,
+   "dim": [
+    0.104,
+    0.144,
+    0.104
+   ],
+   "cm": [
+    5.7,
+    7.9,
+    5.7
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.087,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "plata-antigua",
+   "nombre": "Plata antigua",
+   "talla": "m",
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2239,
+   "dim": [
+    0.162,
+    0.209,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.119,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 1
+  },
+  {
+   "id": "plata-antigua",
+   "nombre": "Plata antigua",
+   "talla": "g",
+   "montaje": "colgante",
+   "lado": 0.011,
+   "voxeles": 3439,
+   "dim": [
+    0.209,
+    0.264,
+    0.209
+   ],
+   "cm": [
+    11.5,
+    14.6,
+    11.5
+   ],
+   "centro": [
+    0,
+    0.028,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.151,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 2
+  },
+  {
+   "id": "gota",
+   "nombre": "Gota",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.01,
+   "voxeles": 1798,
+   "dim": [
+    0.13,
+    0.29,
+    0.13
+   ],
+   "cm": [
+    7.2,
+    16,
+    7.2
+   ],
+   "centro": [
+    0,
+    0.08,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.211,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 9
+  },
+  {
+   "id": "finial",
+   "nombre": "Finial",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.01,
+   "voxeles": 2234,
+   "dim": [
+    0.13,
+    0.35,
+    0.13
+   ],
+   "cm": [
+    7.2,
+    19.3,
+    7.2
+   ],
+   "centro": [
+    0,
+    -0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.146,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 14
+  },
+  {
+   "id": "campana-vidrio",
+   "nombre": "Campana de vidrio",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.01,
+   "voxeles": 1212,
+   "dim": [
+    0.17,
+    0.25,
+    0.17
+   ],
+   "cm": [
+    9.4,
+    13.8,
+    9.4
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.138,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 37
+  },
+  {
+   "id": "baston",
+   "nombre": "Bastón",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 985,
+   "dim": [
+    0.136,
+    0.288,
+    0.04
+   ],
+   "cm": [
+    7.5,
+    15.9,
+    2.2
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.156,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 4
+  },
+  {
+   "id": "baston-menta",
+   "nombre": "Bastón menta",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 985,
+   "dim": [
+    0.136,
+    0.288,
+    0.04
+   ],
+   "cm": [
+    7.5,
+    15.9,
+    2.2
+   ],
+   "centro": [
+    0,
+    0.02,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.156,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 4
+  },
+  {
+   "id": "campana",
+   "nombre": "Campana",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 1770,
+   "dim": [
+    0.162,
+    0.266,
+    0.162
+   ],
+   "cm": [
+    8.9,
+    14.7,
+    8.9
+   ],
+   "centro": [
+    0,
+    0.024,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.144,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 29
+  },
+  {
+   "id": "lazo",
+   "nombre": "Lazo",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 1087,
+   "dim": [
+    0.257,
+    0.209,
+    0.133
+   ],
+   "cm": [
+    14.2,
+    11.5,
+    7.3
+   ],
+   "centro": [
+    0,
+    -0.005,
+    0.014
+   ],
+   "anclaje": [
+    0,
+    0.062,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 11
+  },
+  {
+   "id": "copo",
+   "nombre": "Copo",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.007,
+   "voxeles": 1285,
+   "dim": [
+    0.203,
+    0.266,
+    0.035
+   ],
+   "cm": [
+    11.2,
+    14.7,
+    1.9
+   ],
+   "centro": [
+    0,
+    0.017,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.144,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 5
+  },
+  {
+   "id": "carambano",
+   "nombre": "Carámbano",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 629,
+   "dim": [
+    0.064,
+    0.288,
+    0.064
+   ],
+   "cm": [
+    3.5,
+    15.9,
+    3.5
+   ],
+   "centro": [
+    0.004,
+    0.028,
+    0.004
+   ],
+   "anclaje": [
+    0,
+    0.167,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 5
+  },
+  {
+   "id": "pina",
+   "nombre": "Piña",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.0085,
+   "voxeles": 1859,
+   "dim": [
+    0.128,
+    0.213,
+    0.128
+   ],
+   "cm": [
+    7,
+    11.7,
+    7
+   ],
+   "centro": [
+    0,
+    0.026,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.121,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 2
+  },
+  {
+   "id": "corazon",
+   "nombre": "Corazón",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 1719,
+   "dim": [
+    0.162,
+    0.209,
+    0.105
+   ],
+   "cm": [
+    8.9,
+    11.5,
+    5.8
+   ],
+   "centro": [
+    0,
+    0.014,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.107,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 2
+  },
+  {
+   "id": "estrella-fieltro",
+   "nombre": "Estrella de fieltro",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 623,
+   "dim": [
+    0.181,
+    0.228,
+    0.067
+   ],
+   "cm": [
+    10,
+    12.6,
+    3.7
+   ],
+   "centro": [
+    0,
+    0.033,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.138,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 6
+  },
+  {
+   "id": "arbol-fieltro",
+   "nombre": "Arbolito",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 2155,
+   "dim": [
+    0.162,
+    0.275,
+    0.085
+   ],
+   "cm": [
+    8.9,
+    15.2,
+    4.7
+   ],
+   "centro": [
+    0,
+    0.009,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.142,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 14
+  },
+  {
+   "id": "caramelo",
+   "nombre": "Caramelo",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.0085,
+   "voxeles": 1315,
+   "dim": [
+    0.162,
+    0.204,
+    0.06
+   ],
+   "cm": [
+    8.9,
+    11.3,
+    3.3
+   ],
+   "centro": [
+    0,
+    0.021,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.117,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 4
+  },
+  {
+   "id": "pepinillo",
+   "nombre": "Pepinillo",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.008,
+   "voxeles": 1027,
+   "dim": [
+    0.08,
+    0.232,
+    0.072
+   ],
+   "cm": [
+    4.4,
+    12.8,
+    4
+   ],
+   "centro": [
+    0.012,
+    0.016,
+    0
+   ],
+   "anclaje": [
+    0,
+    0.126,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 3
+  },
+  {
+   "id": "corona",
+   "nombre": "Corona",
+   "talla": null,
+   "montaje": "colgante",
+   "lado": 0.0095,
+   "voxeles": 1390,
+   "dim": [
+    0.238,
+    0.275,
+    0.095
+   ],
+   "cm": [
+    13.1,
+    15.2,
+    5.2
+   ],
+   "centro": [
+    0,
+    0.019,
+    0.014
+   ],
+   "anclaje": [
+    0,
+    0.15,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 10
+  },
+  {
+   "id": "regalo-rojo",
+   "nombre": "Rojo",
+   "talla": null,
+   "montaje": "suelo",
+   "lado": 0.013999999999999999,
+   "voxeles": 53861,
+   "dim": [
+    0.602,
+    0.63,
+    0.602
+   ],
+   "cm": [
+    33.2,
+    34.8,
+    33.2
+   ],
+   "centro": [
+    0,
+    0.308,
+    0
+   ],
+   "anclaje": [
+    0,
+    -0.007,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 23
+  },
+  {
+   "id": "regalo-verde",
+   "nombre": "Verde",
+   "talla": null,
+   "montaje": "suelo",
+   "lado": 0.0161,
+   "voxeles": 41877,
+   "dim": [
+    0.853,
+    0.58,
+    0.628
+   ],
+   "cm": [
+    47.1,
+    32,
+    34.6
+   ],
+   "centro": [
+    0,
+    0.282,
+    0
+   ],
+   "anclaje": [
+    0,
+    -0.008,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 18
+  },
+  {
+   "id": "regalo-azul",
+   "nombre": "Azul",
+   "talla": null,
+   "montaje": "suelo",
+   "lado": 0.012599999999999998,
+   "voxeles": 39066,
+   "dim": [
+    0.416,
+    0.769,
+    0.365
+   ],
+   "cm": [
+    22.9,
+    42.4,
+    20.2
+   ],
+   "centro": [
+    0,
+    0.378,
+    0
+   ],
+   "anclaje": [
+    0,
+    -0.006,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 15
+  },
+  {
+   "id": "regalo-dorado",
+   "nombre": "Dorado",
+   "talla": null,
+   "montaje": "suelo",
+   "lado": 0.012599999999999998,
+   "voxeles": 38454,
+   "dim": [
+    0.668,
+    0.391,
+    0.517
+   ],
+   "cm": [
+    36.8,
+    21.6,
+    28.5
+   ],
+   "centro": [
+    0,
+    0.189,
+    0
+   ],
+   "anclaje": [
+    0,
+    -0.006,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 16
+  },
+  {
+   "id": "regalo-rayas",
+   "nombre": "Rayas",
+   "talla": null,
+   "montaje": "suelo",
+   "lado": 0.0112,
+   "voxeles": 20285,
+   "dim": [
+    0.347,
+    0.381,
+    0.347
+   ],
+   "cm": [
+    19.2,
+    21,
+    19.2
+   ],
+   "centro": [
+    0,
+    0.185,
+    0
+   ],
+   "anclaje": [
+    0,
+    -0.006,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 7
+  },
+  {
+   "id": "regalo-morado",
+   "nombre": "Morado",
+   "talla": null,
+   "montaje": "suelo",
+   "lado": 0.0119,
+   "voxeles": 30569,
+   "dim": [
+    0.488,
+    0.428,
+    0.369
+   ],
+   "cm": [
+    26.9,
+    23.6,
+    20.4
+   ],
+   "centro": [
+    0,
+    0.208,
+    0
+   ],
+   "anclaje": [
+    0,
+    -0.006,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 10
+  },
+  {
+   "id": "sombrerera",
+   "nombre": "Sombrerera",
+   "talla": null,
+   "montaje": "suelo",
+   "lado": 0.011,
+   "voxeles": 53021,
+   "dim": [
+    0.517,
+    0.484,
+    0.517
+   ],
+   "cm": [
+    28.5,
+    26.7,
+    28.5
+   ],
+   "centro": [
+    0,
+    0.237,
+    0
+   ],
+   "anclaje": [
+    0,
+    -0.005,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 112
+  },
+  {
+   "id": "bolsa",
+   "nombre": "Bolsa",
+   "talla": null,
+   "montaje": "suelo",
+   "lado": 0.013,
+   "voxeles": 6843,
+   "dim": [
+    0.377,
+    0.533,
+    0.247
+   ],
+   "cm": [
+    20.8,
+    29.4,
+    13.6
+   ],
+   "centro": [
+    0,
+    0.26,
+    0.013
+   ],
+   "anclaje": [
+    0,
+    -0.006,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 9
+  },
+  {
+   "id": "estrella-oro",
+   "nombre": "Estrella dorada",
+   "talla": null,
+   "montaje": "punta",
+   "lado": 0.012,
+   "voxeles": 5829,
+   "dim": [
+    0.54,
+    0.636,
+    0.156
+   ],
+   "cm": [
+    29.8,
+    35.1,
+    8.6
+   ],
+   "centro": [
+    0,
+    0.312,
+    0
+   ],
+   "anclaje": [
+    0,
+    0,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 20
+  },
+  {
+   "id": "estrella-norte",
+   "nombre": "Estrella del norte",
+   "talla": null,
+   "montaje": "punta",
+   "lado": 0.012,
+   "voxeles": 3451,
+   "dim": [
+    0.612,
+    0.708,
+    0.156
+   ],
+   "cm": [
+    33.8,
+    39.1,
+    8.6
+   ],
+   "centro": [
+    0,
+    0.348,
+    0
+   ],
+   "anclaje": [
+    0,
+    0,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 20
+  },
+  {
+   "id": "estrella-rubi",
+   "nombre": "Estrella rubí",
+   "talla": null,
+   "montaje": "punta",
+   "lado": 0.012,
+   "voxeles": 5829,
+   "dim": [
+    0.54,
+    0.636,
+    0.156
+   ],
+   "cm": [
+    29.8,
+    35.1,
+    8.6
+   ],
+   "centro": [
+    0,
+    0.312,
+    0
+   ],
+   "anclaje": [
+    0,
+    0,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 12
+  },
+  {
+   "id": "destello",
+   "nombre": "Destello",
+   "talla": null,
+   "montaje": "punta",
+   "lado": 0.012,
+   "voxeles": 5577,
+   "dim": [
+    0.588,
+    0.684,
+    0.156
+   ],
+   "cm": [
+    32.4,
+    37.7,
+    8.6
+   ],
+   "centro": [
+    0,
+    0.336,
+    0
+   ],
+   "anclaje": [
+    0,
+    0,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 29
+  },
+  {
+   "id": "copo-punta",
+   "nombre": "Copo",
+   "talla": null,
+   "montaje": "punta",
+   "lado": 0.012,
+   "voxeles": 3422,
+   "dim": [
+    0.54,
+    0.672,
+    0.108
+   ],
+   "cm": [
+    29.8,
+    37.1,
+    6
+   ],
+   "centro": [
+    0,
+    0.33,
+    0
+   ],
+   "anclaje": [
+    0,
+    0,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 7
+  },
+  {
+   "id": "lazo-punta",
+   "nombre": "Lazo",
+   "talla": null,
+   "montaje": "punta",
+   "lado": 0.012,
+   "voxeles": 3684,
+   "dim": [
+    0.564,
+    0.444,
+    0.288
+   ],
+   "cm": [
+    31.1,
+    24.5,
+    15.9
+   ],
+   "centro": [
+    0,
+    0.216,
+    0.042
+   ],
+   "anclaje": [
+    0,
+    0,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 35
+  },
+  {
+   "id": "angel",
+   "nombre": "Ángel",
+   "talla": null,
+   "montaje": "punta",
+   "lado": 0.012,
+   "voxeles": 7617,
+   "dim": [
+    0.636,
+    0.576,
+    0.276
+   ],
+   "cm": [
+    35.1,
+    31.8,
+    15.2
+   ],
+   "centro": [
+    0,
+    0.282,
+    0
+   ],
+   "anclaje": [
+    0,
+    0,
+    0
+   ],
+   "sueltos": 0,
+   "ms": 32
+  }
+ ],
+ "guirnaldas": [
+  {
+   "id": "oropel-oro",
+   "hueco": -0.008,
+   "eslabones": [
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 86,
+     "dim": [
+      0.088,
+      0.1,
+      0.088
+     ]
+    },
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 85,
+     "dim": [
+      0.088,
+      0.1,
+      0.1
+     ]
+    },
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 82,
+     "dim": [
+      0.088,
+      0.1,
+      0.088
+     ]
+    },
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 81,
+     "dim": [
+      0.088,
+      0.088,
+      0.088
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oropel-plata",
+   "hueco": -0.008,
+   "eslabones": [
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 86,
+     "dim": [
+      0.088,
+      0.1,
+      0.088
+     ]
+    },
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 85,
+     "dim": [
+      0.088,
+      0.1,
+      0.1
+     ]
+    },
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 82,
+     "dim": [
+      0.088,
+      0.1,
+      0.088
+     ]
+    },
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 81,
+     "dim": [
+      0.088,
+      0.088,
+      0.088
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oropel-rojo",
+   "hueco": -0.008,
+   "eslabones": [
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 86,
+     "dim": [
+      0.088,
+      0.1,
+      0.088
+     ]
+    },
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 85,
+     "dim": [
+      0.088,
+      0.1,
+      0.1
+     ]
+    },
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 82,
+     "dim": [
+      0.088,
+      0.1,
+      0.088
+     ]
+    },
+    {
+     "largo": 0.044,
+     "lado": 0.0125,
+     "voxeles": 81,
+     "dim": [
+      0.088,
+      0.088,
+      0.088
+     ]
+    }
+   ]
+  },
+  {
+   "id": "palomitas",
+   "hueco": 0.006,
+   "eslabones": [
+    {
+     "largo": 0.046,
+     "lado": 0.0072,
+     "voxeles": 80,
+     "dim": [
+      0.043,
+      0.036,
+      0.043
+     ]
+    },
+    {
+     "largo": 0.046,
+     "lado": 0.0072,
+     "voxeles": 103,
+     "dim": [
+      0.05,
+      0.043,
+      0.043
+     ]
+    },
+    {
+     "largo": 0.03,
+     "lado": 0.00375,
+     "voxeles": 251,
+     "dim": [
+      0.026,
+      0.026,
+      0.026
+     ]
+    },
+    {
+     "largo": 0.046,
+     "lado": 0.0072,
+     "voxeles": 69,
+     "dim": [
+      0.043,
+      0.036,
+      0.043
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cuentas-oro",
+   "hueco": 0.006,
+   "eslabones": [
+    {
+     "largo": 0.043,
+     "lado": 0.005375,
+     "voxeles": 251,
+     "dim": [
+      0.038,
+      0.038,
+      0.038
+     ]
+    },
+    {
+     "largo": 0.028,
+     "lado": 0.0035,
+     "voxeles": 251,
+     "dim": [
+      0.025,
+      0.025,
+      0.025
+     ]
+    }
+   ]
+  },
+  {
+   "id": "perlas",
+   "hueco": 0.003,
+   "eslabones": [
+    {
+     "largo": 0.034,
+     "lado": 0.00425,
+     "voxeles": 251,
+     "dim": [
+      0.03,
+      0.03,
+      0.03
+     ]
+    },
+    {
+     "largo": 0.024,
+     "lado": 0.003,
+     "voxeles": 251,
+     "dim": [
+      0.021,
+      0.021,
+      0.021
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cinta-roja",
+   "hueco": -0.006,
+   "eslabones": [
+    {
+     "largo": 0.036,
+     "lado": 0.006,
+     "voxeles": 513,
+     "dim": [
+      0.054,
+      0.114,
+      0.018
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cadena-papel",
+   "hueco": -0.022000000000000002,
+   "eslabones": [
+    {
+     "largo": 0.124,
+     "lado": 0.006,
+     "voxeles": 440,
+     "dim": [
+      0.138,
+      0.078,
+      0.03
+     ]
+    },
+    {
+     "largo": 0.124,
+     "lado": 0.006,
+     "voxeles": 440,
+     "dim": [
+      0.138,
+      0.078,
+      0.03
+     ]
+    }
+   ]
+  }
+ ],
+ "arboles": [
+  {
+   "forma": "clasico",
+   "tamano": "grande",
+   "diametro": 4.336,
+   "yMin": 0.399,
+   "yMax": 5.565,
+   "copa": [
+    0,
+    5.565,
+    0
+   ],
+   "voxeles": 77317,
+   "anclajes": 260,
+   "masaPrincipal": 0.998,
+   "ms": 207
+  },
+  {
+   "forma": "clasico",
+   "tamano": "mediano",
+   "diametro": 3.742,
+   "yMin": 0.357,
+   "yMax": 4.725,
+   "copa": [
+    0,
+    4.725,
+    0
+   ],
+   "voxeles": 50037,
+   "anclajes": 203,
+   "masaPrincipal": 1,
+   "ms": 135
+  },
+  {
+   "forma": "nevado",
+   "tamano": "grande",
+   "diametro": 4.543,
+   "yMin": 0.315,
+   "yMax": 5.565,
+   "copa": [
+    0,
+    5.565,
+    0
+   ],
+   "voxeles": 81158,
+   "anclajes": 280,
+   "masaPrincipal": 1,
+   "ms": 225
+  },
+  {
+   "forma": "nevado",
+   "tamano": "mediano",
+   "diametro": 3.839,
+   "yMin": 0.273,
+   "yMax": 4.725,
+   "copa": [
+    0,
+    4.725,
+    0
+   ],
+   "voxeles": 50473,
+   "anclajes": 200,
+   "masaPrincipal": 1,
+   "ms": 115
+  },
+  {
+   "forma": "azul",
+   "tamano": "grande",
+   "diametro": 4.258,
+   "yMin": 0.441,
+   "yMax": 5.355,
+   "copa": [
+    0,
+    5.355,
+    0
+   ],
+   "voxeles": 67897,
+   "anclajes": 231,
+   "masaPrincipal": 0.999,
+   "ms": 170
+  },
+  {
+   "forma": "azul",
+   "tamano": "mediano",
+   "diametro": 3.708,
+   "yMin": 0.315,
+   "yMax": 4.557,
+   "copa": [
+    0,
+    4.557,
+    0
+   ],
+   "voxeles": 47717,
+   "anclajes": 194,
+   "masaPrincipal": 1,
+   "ms": 107
+  },
+  {
+   "forma": "alto",
+   "tamano": "grande",
+   "diametro": 3.647,
+   "yMin": 0.357,
+   "yMax": 5.985,
+   "copa": [
+    0,
+    5.985,
+    0
+   ],
+   "voxeles": 58827,
+   "anclajes": 245,
+   "masaPrincipal": 1,
+   "ms": 131
+  },
+  {
+   "forma": "alto",
+   "tamano": "mediano",
+   "diametro": 2.97,
+   "yMin": 0.399,
+   "yMax": 5.103,
+   "copa": [
+    0,
+    5.103,
+    0
+   ],
+   "voxeles": 38316,
+   "anclajes": 187,
+   "masaPrincipal": 1,
+   "ms": 80
+  },
+  {
+   "forma": "mesa",
+   "tamano": "grande",
+   "diametro": 3.149,
+   "yMin": 1.071,
+   "yMax": 4.599,
+   "copa": [
+    0,
+    4.599,
+    0
+   ],
+   "voxeles": 29313,
+   "anclajes": 143,
+   "masaPrincipal": 1,
+   "ms": 65
+  },
+  {
+   "forma": "mesa",
+   "tamano": "mediano",
+   "diametro": 2.638,
+   "yMin": 1.029,
+   "yMax": 4.053,
+   "copa": [
+    0,
+    4.053,
+    0
+   ],
+   "voxeles": 19422,
+   "anclajes": 105,
+   "masaPrincipal": 1,
+   "ms": 38
+  }
+ ]
+}

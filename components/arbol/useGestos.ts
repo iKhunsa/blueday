@@ -2,34 +2,35 @@
 
 import { useRef, useState, type PointerEvent as EventoPuntero } from "react";
 import { LIMITES, type Estado, type Pieza, type Punto } from "@/lib/arbol/estado";
-import { aArbol, aPantalla, colgar, dentroDelArbol, dentroDelLienzo, escalaDe, marcoDe } from "@/lib/arbol/geometria";
+import { colgar, dentroDelArbol, dentroDelLienzo, escalaDe, puntoDeColgado } from "@/lib/arbol/geometria";
 import type { Motor } from "./motor/motor";
 
 export type Acciones = {
-  alTocar: (punto: Punto) => void;
+  alTocar: (punto: Punto, lado: number) => void;
   alTocarPieza: (pieza: Pieza) => void;
   alTocarTrazo: (id: string) => void;
   alMover: (pieza: Pieza) => void;
-  alDibujar: (puntos: Punto[]) => void;
+  alDibujar: (puntos: Punto[], lado: number) => void;
 };
 
 type Gesto =
-  | { modo: "tocar"; inicio: Punto; trazo: string | null }
-  | { modo: "mover"; inicio: Punto; pieza: Pieza; destino: Pieza | null }
-  | { modo: "dibujar"; puntos: Punto[] };
+  | { modo: "tocar"; x: number; y: number; pieza: Pieza | null; trazo: string | null }
+  | { modo: "girar"; x: number }
+  | { modo: "mover"; x: number; y: number; pieza: Pieza; destino: Pieza | null }
+  | { modo: "dibujar"; puntos: Punto[]; lado: number };
 
-const UMBRAL = 6;
-const distancia = ([ax, ay]: Punto, [bx, by]: Punto) => Math.hypot(ax - bx, ay - by);
+const UMBRAL = 7;
+const RADIANES_POR_PIXEL = 0.01;
 
-/** Distingue tocar, arrastrar una pieza y dibujar con el dedo sobre el lienzo. */
-export function useGestos(estado: Estado, motor: Motor | null, dibujando: boolean, acciones: Acciones) {
-  const escala = escalaDe(estado.config);
+/**
+ * Tocar cuelga o elige, arrastrar una pieza la mueve, arrastrar el resto gira
+ * el árbol y, con pincel, dibuja.
+ */
+export function useGestos(estado: Estado, motor: Motor | null, dibujando: boolean, editable: boolean, acciones: Acciones) {
   const gesto = useRef<Gesto | null>(null);
   // Vista previa mientras dura el gesto; nada se guarda hasta soltar.
   const [arrastrada, setArrastrada] = useState<Pieza | null>(null);
-  const [borrador, setBorrador] = useState<Punto[] | null>(null);
-
-  const localizar = (evento: EventoPuntero) => motor!.localizar(evento.clientX, evento.clientY);
+  const [borrador, setBorrador] = useState<{ puntos: Punto[]; a: number } | null>(null);
 
   const limpiar = () => {
     gesto.current = null;
@@ -40,49 +41,61 @@ export function useGestos(estado: Estado, motor: Motor | null, dibujando: boolea
   const onPointerDown = (evento: EventoPuntero) => {
     if (evento.button !== 0 || !motor) return;
     evento.currentTarget.setPointerCapture(evento.pointerId);
-    const { punto: inicio, pieza: id, trazo } = localizar(evento);
-    const pieza = [...estado.items, ...estado.fotos].find((p) => p.id === id);
-    if (dibujando) gesto.current = { modo: "dibujar", puntos: [dentroDelArbol(aArbol(inicio, escala))] };
-    else if (pieza) gesto.current = { modo: "mover", inicio, pieza, destino: null };
-    else gesto.current = { modo: "tocar", inicio, trazo };
+    const { punto, pieza: id, trazo, lado } = motor.localizar(evento.clientX, evento.clientY);
+    const pieza = [...estado.items, ...estado.fotos].find((p) => p.id === id) ?? null;
+    const { clientX: x, clientY: y } = evento;
+    if (dibujando) gesto.current = { modo: "dibujar", puntos: [dentroDelArbol(punto)], lado };
+    else if (pieza && editable) gesto.current = { modo: "mover", x, y, pieza, destino: null };
+    else gesto.current = { modo: "tocar", x, y, pieza, trazo };
   };
 
   const onPointerMove = (evento: EventoPuntero) => {
     const actual = gesto.current;
-    if (!actual || actual.modo === "tocar") return;
-    const { punto } = localizar(evento);
+    if (!actual || !motor) return;
+    const { clientX, clientY } = evento;
 
-    if (actual.modo === "dibujar") {
-      const nuevo = dentroDelArbol(aArbol(punto, escala));
-      if (distancia(nuevo, actual.puntos[actual.puntos.length - 1]) < 7) return;
-      if (actual.puntos.length >= LIMITES.puntos) return;
-      actual.puntos.push(nuevo);
-      setBorrador([...actual.puntos]);
+    if (actual.modo === "tocar") {
+      if (Math.abs(clientX - actual.x) > UMBRAL) gesto.current = { modo: "girar", x: clientX };
       return;
     }
-
-    if (!actual.destino && distancia(punto, actual.inicio) < UMBRAL) return;
-    const marco = marcoDe(actual.pieza, escala);
-    const [px, py] = aPantalla([actual.pieza.x, actual.pieza.y], marco);
-    const movido: Punto = [px + punto[0] - actual.inicio[0], py + punto[1] - actual.inicio[1]];
-    const [x, y] = dentroDelLienzo(aArbol(movido, marco));
-    actual.destino = { ...actual.pieza, x, y };
+    if (actual.modo === "girar") {
+      motor.girar((clientX - actual.x) * RADIANES_POR_PIXEL);
+      actual.x = clientX;
+      return;
+    }
+    const { punto, lado } = motor.localizar(clientX, clientY);
+    if (actual.modo === "dibujar") {
+      const nuevo = dentroDelArbol(punto);
+      const [ux, uy] = actual.puntos[actual.puntos.length - 1];
+      if (Math.hypot(nuevo[0] - ux, nuevo[1] - uy) < 7 || actual.puntos.length >= LIMITES.puntos) return;
+      actual.puntos.push(nuevo);
+      setBorrador({ puntos: [...actual.puntos], a: actual.lado });
+      return;
+    }
+    if (!actual.destino && Math.hypot(clientX - actual.x, clientY - actual.y) < UMBRAL) return;
+    // Se coloca donde está el puntero, en la cara que se está mirando.
+    const tipo = "tipo" in actual.pieza ? actual.pieza.tipo : "foto";
+    const [x, y] = dentroDelLienzo(puntoDeColgado(tipo, punto, escalaDe(estado.config)));
+    actual.destino = { ...actual.pieza, x, y, a: lado };
     setArrastrada(actual.destino);
   };
 
   const onPointerUp = (evento: EventoPuntero) => {
     const actual = gesto.current;
     limpiar();
-    if (!actual) return;
+    if (!actual || !motor) return;
     if (actual.modo === "dibujar") {
-      if (actual.puntos.length > 2) acciones.alDibujar(colgar(actual.puntos));
+      if (actual.puntos.length > 2) acciones.alDibujar(colgar(actual.puntos), actual.lado);
     } else if (actual.modo === "mover") {
       if (actual.destino) acciones.alMover(actual.destino);
       else acciones.alTocarPieza(actual.pieza);
-    } else if (distancia(localizar(evento).punto, actual.inicio) < UMBRAL * 2) {
-      // Un barrido no es un toque: no se cuelga ni se elige nada al pasar por encima.
-      if (actual.trazo) acciones.alTocarTrazo(actual.trazo);
-      else acciones.alTocar(actual.inicio);
+    } else if (actual.modo === "tocar") {
+      // Un barrido vertical no es un toque.
+      if (Math.abs(evento.clientY - actual.y) > UMBRAL * 2) return;
+      const { punto, lado } = motor.localizar(evento.clientX, evento.clientY);
+      if (actual.pieza) acciones.alTocarPieza(actual.pieza);
+      else if (actual.trazo) acciones.alTocarTrazo(actual.trazo);
+      else acciones.alTocar(punto, lado);
     }
   };
 

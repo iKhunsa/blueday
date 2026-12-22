@@ -1,6 +1,6 @@
 // Geometría del árbol. Las posiciones se guardan sobre el árbol "clásico grande"
 // y se escalan desde la base, así los adornos siguen al árbol al cambiar de forma.
-import { REGALOS, esFoto, type Config, type Pieza, type Punto } from "./estado";
+import { REGALOS, esFoto, type Config, type Pieza, type Punto } from "./estado.ts";
 
 export const ANCHO = 600;
 export const ALTO = 720;

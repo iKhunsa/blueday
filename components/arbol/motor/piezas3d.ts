@@ -1,18 +1,44 @@
-// Ladrillos básicos del decorado: bloques lisos.
-import { BoxGeometry, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial } from "three";
+// Ladrillos básicos del decorado. Los materiales se comparten por aspecto.
+import { BoxGeometry, Color, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from "three";
 
-export const liso = (color: string, extra: { emissive?: string; roughness?: number } = {}) =>
-  new MeshStandardMaterial({ color, roughness: 0.85, ...extra });
+const materiales = new Map<string, MeshStandardMaterial | MeshBasicMaterial>();
 
-export const plano = (color: string) => new MeshBasicMaterial({ color });
+export function liso(color: string, extra: { emissive?: string; roughness?: number; metalness?: number } = {}) {
+  const id = color + JSON.stringify(extra);
+  let m = materiales.get(id);
+  if (!m) materiales.set(id, (m = new MeshStandardMaterial({ color, roughness: 0.88, envMapIntensity: 0.35, ...extra })));
+  return m as MeshStandardMaterial;
+}
 
-export function bloque(
-  [ancho, alto, fondo]: [number, number, number],
-  [x, y, z]: [number, number, number],
-  material: Material,
-): Mesh {
-  const salida = new Mesh(new BoxGeometry(ancho, alto, fondo), material);
-  salida.position.set(x, y, z);
+export function plano(color: string, fuerza = 1) {
+  const id = `plano${color}${fuerza}`;
+  let m = materiales.get(id);
+  if (!m) materiales.set(id, (m = new MeshBasicMaterial({ color: new Color(color).multiplyScalar(fuerza) })));
+  return m;
+}
+
+const CUBO = new BoxGeometry(1, 1, 1);
+
+export type Medida = [number, number, number];
+
+export function bloque(tamano: Medida, posicion: Medida, material: MeshStandardMaterial | MeshBasicMaterial, giro = 0): Mesh {
+  const salida = new Mesh(CUBO, material);
+  salida.scale.set(...tamano);
+  salida.position.set(...posicion);
+  salida.rotation.z = giro;
   salida.receiveShadow = true;
+  return salida;
+}
+
+/** Muchos bloques del mismo material en una sola llamada de dibujo. */
+export function bloques(lista: [Medida, Medida, number?][], material: MeshStandardMaterial | MeshBasicMaterial): InstancedMesh {
+  const salida = new InstancedMesh(CUBO, material, lista.length);
+  lista.forEach(([tamano, posicion, giro = 0], i) => {
+    const m = new Matrix4().makeRotationZ(giro);
+    m.scale(new Vector3(...tamano)).setPosition(...posicion);
+    salida.setMatrixAt(i, m);
+  });
+  salida.receiveShadow = true;
+  salida.computeBoundingSphere();
   return salida;
 }

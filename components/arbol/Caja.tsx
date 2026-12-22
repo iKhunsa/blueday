@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import {
   CLASICOS, ESFERAS, FALDAS, FORMAS, GUIRNALDAS, LIMITES, LUCES, PUNTAS, REGALOS, TAMANOS,
   type Config, type Trazo,
 } from "@/lib/arbol/estado";
 import { MEZCLA } from "@/lib/arbol/acciones";
 import {
-  ESTILOS_FALDA, ESTILOS_LUZ, NOMBRES_FORMA, NOMBRES_TAMANO, PIEZAS,
+  ESTILOS_FALDA, ESTILOS_LUZ, NOMBRES_FORMA, NOMBRES_PIEZA, NOMBRES_TAMANO, modeloDe,
 } from "@/lib/arbol/voxel/modelos";
 import { GUIRNALDA_MODELOS, muestraDe } from "@/lib/arbol/voxel/guirnaldas";
+import type { ModoEnvolver } from "@/lib/arbol/acciones";
+import type { Rejilla } from "@/lib/arbol/voxel/rejilla";
 import Icono, { IconoTramo } from "./Icono";
 
 export const PESTANAS = {
@@ -54,13 +56,14 @@ type Props = {
   alElegir: (eleccion: Eleccion) => void;
   config: Config;
   alConfigurar: (cambios: Partial<Config>) => void;
-  alEnvolver: () => void;
+  alEnvolver: (modo: ModoEnvolver, vueltas: number) => void;
   cuantasFotos: number;
   alSubirFoto: (archivo: File, texto: string) => Promise<void>;
 };
 
 export default function Caja(props: Props) {
   const { pestana, eleccion, config, alConfigurar } = props;
+  const [vueltas, setVueltas] = useState(4);
 
   const elegibles = (grupo: keyof Eleccion, claves: readonly string[], datos: (k: string) => [string, ReactNode]) =>
     claves.map((clave): Opcion => {
@@ -76,7 +79,7 @@ export default function Caja(props: Props) {
       elegir: () => alConfigurar({ [campo]: valor }),
     }));
 
-  const pieza = (k: string): [string, ReactNode] => [PIEZAS[k].nombre, <Icono key={k} voxeles={PIEZAS[k].voxeles} />];
+  const pieza = (k: string): [string, ReactNode] => [NOMBRES_PIEZA[k], <IconoPieza key={k} tipo={k} />];
 
   const grupos: Record<Exclude<Pestana, "fotos">, () => Grupo[]> = {
     esferas: () => [{
@@ -90,15 +93,15 @@ export default function Caja(props: Props) {
     puntas: () => [{
       opciones: [null, ...PUNTAS].map((punta) => ({
         clave: punta ?? "ninguna",
-        nombre: punta ? PIEZAS[punta].nombre : "Sin punta",
-        vista: punta && <Icono voxeles={PIEZAS[punta].voxeles} />,
+        nombre: punta ? NOMBRES_PIEZA[punta] : "Sin punta",
+        vista: punta && <IconoPieza tipo={punta} />,
         activa: config.punta === punta,
         elegir: () => alConfigurar({ punta }),
       })),
     }],
     luces: () => [{ opciones: elegibles("luces", LUCES, (k) => [ESTILOS_LUZ[k].nombre, <IconoTramo key={k} colores={ESTILOS_LUZ[k].colores} />]) }],
     guirnaldas: () => [{
-      opciones: elegibles("guirnaldas", GUIRNALDAS, (k) => [GUIRNALDA_MODELOS[k].nombre, <Icono key={k} voxeles={muestraDe(k)} />]),
+      opciones: elegibles("guirnaldas", GUIRNALDAS, (k) => [GUIRNALDA_MODELOS[k].nombre, <Icono key={k} rejilla={muestras[k]} />]),
     }],
     arbol: () => [
       { titulo: "Forma", opciones: ajustes("forma", FORMAS, (v) => NOMBRES_FORMA[v]) },
@@ -122,7 +125,14 @@ export default function Caja(props: Props) {
         {pincelDe(pestana, eleccion) && (
           <div className="mb-3 flex flex-col gap-2 text-center text-xs text-[var(--texto-suave)]">
             <p>Arrastra sobre el árbol para dibujar.</p>
-            <button onClick={props.alEnvolver} className="boton-arbol">Envolver por mí</button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button onClick={() => props.alEnvolver("espiral", vueltas)} className="boton-arbol">Envolver en espiral</button>
+              <button onClick={() => props.alEnvolver("anillos", vueltas)} className="boton-arbol">Envolver en anillos</button>
+            </div>
+            <label className="flex items-center justify-center gap-2">
+              Vueltas {vueltas}
+              <input type="range" min="2" max="6" value={vueltas} onChange={(e) => setVueltas(Number(e.target.value))} />
+            </label>
           </div>
         )}
         {pestana === "fotos" ? (
@@ -145,6 +155,14 @@ export default function Caja(props: Props) {
       </div>
     </section>
   );
+}
+
+// Funciones estables: el icono no se vuelve a dibujar en cada render.
+const muestras = Object.fromEntries(GUIRNALDAS.map((k) => [k, (): Rejilla => muestraDe(k)]));
+
+function IconoPieza({ tipo }: { tipo: string }) {
+  const rejilla = useCallback(() => modeloDe(tipo).rejilla, [tipo]);
+  return <Icono rejilla={rejilla} />;
 }
 
 function SubirFoto({ cuantas, alSubir }: { cuantas: number; alSubir: Props["alSubirFoto"] }) {
