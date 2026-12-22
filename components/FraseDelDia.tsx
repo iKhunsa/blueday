@@ -385,7 +385,14 @@ export default function FraseDelDia({
         className="aparecer-suave absolute bottom-8 flex flex-col items-center gap-2"
         style={{ animationDelay: "2.2s" }}
       >
-        {esNavidad && <Link href="/arbol" className="boton-arbol">🎄 Nuestro árbol</Link>}
+        {esNavidad && (
+          <Link
+            href="/arbol"
+            className="rounded-full border border-[#ffd9a0]/60 bg-[#7a1f30]/80 px-6 py-3 text-sm tracking-widest text-white shadow-lg backdrop-blur transition outline-none hover:border-[#ffd9a0] hover:bg-[#93273b] focus-visible:border-white active:scale-[0.97]"
+          >
+            🎄 Nuestro árbol
+          </Link>
+        )}
         {vistaEnVivo ? (
           <button
             ref={botonVolverRef}
