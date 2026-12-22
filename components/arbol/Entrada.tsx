@@ -29,6 +29,7 @@ export default function Entrada({ alEntrar }: { alEntrar: () => void }) {
     }).catch(() => null);
     setEnviando(false);
     if (respuesta?.ok) alEntrar();
+    else if (respuesta?.status === 429) setError("Demasiados intentos. Espera 15 minutos.");
     else setError(respuesta?.status === 401 ? "Esa no es la clave." : "No se pudo entrar. Prueba otra vez.");
   };
 

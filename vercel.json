@@ -1,8 +1,5 @@
 {
   "crons": [
     { "path": "/api/revalidate", "schedule": "0 5 * * *" }
-  ],
-  "git": {
-    "deploymentEnabled": { "rediseno-voxel": false }
-  }
+  ]
 }
