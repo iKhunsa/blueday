@@ -30,6 +30,14 @@ Sustituye a la colocación por silueta descrita más abajo.
 - Pruebas: `colocacion.test.ts` (19 pruebas en total, todas correctas).
 - Límites: las guirnaldas y luces siguen el mapa de radios del follaje y no anclajes de rama; los regalos no comprueban choques entre sí; las ramitas horizontales se eliminaron.
 
+## Mundo vivo (tercera iteración)
+
+- Exterior voxel a escala real (`motor/exterior.ts`): casas, pinos, faroles, montañas; luz de luna horneada y luz cálida de las lámparas calculada en el material.
+- Luces reales para tiras y estrella, con halos (`motor/brillos.ts`).
+- Sala: adornos (`adornos.ts`), gato que se acaricia (`gato.ts`), taza y televisor con dos casetes (`interactivos.ts`).
+- Película compartida (`lib/arbol/cine.ts`, `Cine.tsx`): enlace de YouTube o MP4 por https; se consulta cada 4 s mientras hay casete y la hora la pone el servidor.
+- Pendiente antes de publicar: `npm run build` y medir rendimiento en un móvil.
+
 ## 2. Cambios de arquitectura
 
 - **Voxelizador por volúmenes** (`lib/arbol/voxel/rejilla.ts`, `formas.ts`): cada modelo se describe en unidades reales y se muestrea; desaparecen `afinar()`, los mapas de píxeles extruidos y el medio vóxel de desplazamiento.

@@ -5,7 +5,9 @@ import { LIMITES, aplicarTodas, estadoVacio, invertir, type Estado, type Operaci
 
 const RUTA = "/api/arbol/estado";
 const ESPERA_GUARDADO = 3000;
-const REFRESCO = 30_000;
+// Con la película puesta hay que enterarse de una pausa enseguida.
+const REFRESCO_CINE = 4000;
+const REFRESCO = 10_000;
 const MAX_DESHACER = 50;
 
 export type Conexion = "cargando" | "sin-sesion" | "guardado" | "pendiente" | "error";
@@ -22,6 +24,8 @@ export function useArbol() {
   const pendientes = useRef<Operacion[]>([]);
   const enviando = useRef(false);
   const reloj = useRef(0);
+  /** Reloj del servidor menos el de este equipo. */
+  const desfase = useRef(0);
 
   const mostrar = useCallback((nuevo: Estado) => {
     actual.current = nuevo;
@@ -30,9 +34,9 @@ export function useArbol() {
 
   // Referencia estable para que el temporizador siempre llame a la última sincronización.
   const alVencer = useRef<() => void>(() => {});
-  const programar = useCallback(() => {
+  const programar = useCallback((espera = ESPERA_GUARDADO) => {
     window.clearTimeout(reloj.current);
-    reloj.current = window.setTimeout(() => alVencer.current(), ESPERA_GUARDADO);
+    reloj.current = window.setTimeout(() => alVencer.current(), espera);
   }, []);
 
   const sincronizar = useCallback(async () => {
@@ -55,6 +59,8 @@ export function useArbol() {
         return;
       }
       if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`);
+      const hora = Number(respuesta.headers.get("x-ahora"));
+      if (hora) desfase.current = hora - Date.now();
       // Lo que se cambió mientras viajaba la petición se vuelve a aplicar encima.
       mostrar(aplicarTodas(await respuesta.json(), pendientes.current));
       setConexion(pendientes.current.length ? "pendiente" : "guardado");
@@ -94,6 +100,17 @@ export function useArbol() {
     [enviar],
   );
 
+  /** Una orden de la película: sale ya y no entra en "Deshacer". */
+  const emitir = useCallback(
+    (cambios: Partial<Estado["cine"]>) => {
+      // Sello provisional hasta que el servidor ponga el suyo.
+      const sello = cambios.pos === undefined ? {} : { desde: Date.now() + desfase.current };
+      enviar([{ t: "cine", cambios: { ...cambios, ...sello } }]);
+      programar(0);
+    },
+    [enviar, programar],
+  );
+
   const deshacer = () => {
     const paso = pasos.at(-1);
     if (!paso) return;
@@ -112,9 +129,13 @@ export function useArbol() {
         if (navigator.sendBeacon(RUTA, body)) pendientes.current.splice(0, lote.length);
       }
     };
+    let consultado = Date.now();
     const intervalo = window.setInterval(() => {
-      if (document.visibilityState === "visible") void sincronizar();
-    }, REFRESCO);
+      const cada = (actual.current.cine?.puesta ?? null) === null ? REFRESCO : REFRESCO_CINE;
+      if (document.visibilityState !== "visible" || Date.now() - consultado < cada - 500) return;
+      consultado = Date.now();
+      void sincronizar();
+    }, 1000);
     document.addEventListener("visibilitychange", alCambiarVisibilidad);
     return () => {
       window.clearInterval(intervalo);
@@ -124,5 +145,5 @@ export function useArbol() {
     };
   }, [sincronizar]);
 
-  return { estado, conexion, cambiar, deshacer, puedeDeshacer: pasos.length > 0, sincronizar };
+  return { estado, conexion, emitir, desfase, cambiar, deshacer, puedeDeshacer: pasos.length > 0, sincronizar };
 }

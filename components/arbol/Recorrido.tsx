@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type PointerEvent as EventoPuntero } from 
 import type { Paso } from "@/lib/arbol/caminar";
 import type { Estado } from "@/lib/arbol/estado";
 import { crearCaminante, crearMotor, girarVista, type Motor } from "./motor/motor";
+import { golpecito, ronroneo, sorbo } from "@/lib/arbol/sonido";
 import VistaFoto from "./VistaFoto";
 
 const TECLAS: Record<string, Paso> = {
@@ -21,9 +22,15 @@ const BOTONES: [Paso, string, string, string][] = [
 ];
 const TOQUE = 6;
 
-type Props = { estado: Estado; alSalir: () => void; alPulsarLuz: () => void };
+type Props = {
+  estado: Estado;
+  alSalir: () => void;
+  alPulsarLuz: () => void;
+  alMeterCinta: (n: 0 | 1) => void;
+  alVerPelicula: () => void;
+};
 
-export default function Recorrido({ estado, alSalir, alPulsarLuz }: Props) {
+export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, alVerPelicula }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const lienzo = useRef<HTMLCanvasElement>(null);
   const [caminante] = useState(crearCaminante);
@@ -31,6 +38,8 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz }: Props) {
   const [fotoAbierta, setFotoAbierta] = useState<string | null>(null);
   const [ajustes, setAjustes] = useState({ sensibilidad: 1, invertirY: false, balanceo: true });
   const [capturado, setCapturado] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const puesta = estado.cine?.puesta ?? null;
   const arrastre = useRef<{ x: number; y: number; recorrido: number } | null>(null);
   const foto = estado.fotos.find((f) => f.id === fotoAbierta);
 
@@ -44,6 +53,17 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz }: Props) {
   useEffect(() => {
     motor?.actualizar({ estado, seleccion: null, arrastrada: null, borrador: null });
   }, [motor, estado]);
+
+  // La tele se ve encendida mientras haya un casete puesto, lo pusiera quien lo pusiera.
+  useEffect(() => {
+    motor?.encenderTele(puesta !== null);
+  }, [motor, puesta, estado]);
+
+  useEffect(() => {
+    if (!aviso) return;
+    const espera = window.setTimeout(() => setAviso(""), 3500);
+    return () => window.clearTimeout(espera);
+  }, [aviso]);
 
   useEffect(() => {
     Object.assign(caminante, ajustes);
@@ -95,7 +115,24 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz }: Props) {
     const fue = arrastre.current;
     arrastre.current = null;
     if (!fue || fue.recorrido > TOQUE) return;
-    if (motor?.tocaInterruptor(e.clientX, e.clientY)) return alPulsarLuz();
+    const cosa = motor?.tocar(e.clientX, e.clientY);
+    if (cosa === "interruptor") return alPulsarLuz();
+    if (cosa === "tele" || (cosa === "video" && puesta !== null)) {
+      if (puesta !== null) return alVerPelicula();
+      return setAviso("Coge un casete y mételo en la videocasetera");
+    }
+    if (cosa) {
+      void motor!.usar(cosa).then(({ aviso: pista, cinta, hecho }) => {
+        if (pista) setAviso(pista);
+        if (hecho === "gato") ronroneo();
+        if (hecho === "taza") sorbo();
+        if (cinta !== undefined) {
+          golpecito();
+          alMeterCinta(cinta as 0 | 1);
+        }
+      });
+      return;
+    }
     const id = motor?.localizar(e.clientX, e.clientY).pieza;
     if (estado.fotos.some((f) => f.id === id)) setFotoAbierta(id!);
   };
@@ -116,7 +153,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz }: Props) {
       <details className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] max-w-56 text-right text-xs">
         <summary className="boton-arbol list-none">Controles</summary>
         <div className="mt-2 flex flex-col gap-2 rounded-2xl border border-white/15 bg-[#040d24]/90 p-3 text-left">
-          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones.</p>
+          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones. Toca el gato, la taza, los casetes o el interruptor.</p>
           <label className="flex flex-col gap-1">
             Sensibilidad
             <input type="range" min="0.4" max="2" step="0.1" value={ajustes.sensibilidad}
@@ -148,6 +185,10 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz }: Props) {
           </button>
         ))}
       </div>
+
+      <p role="status" className="pointer-events-none absolute inset-x-0 bottom-28 text-center">
+        {aviso && <span className="rounded-full bg-black/65 px-4 py-2 text-sm">{aviso}</span>}
+      </p>
 
       {foto && <VistaFoto foto={foto} alCerrar={() => setFotoAbierta(null)} />}
     </dialog>

@@ -1,6 +1,8 @@
 // Estado del árbol y operaciones sobre él. Puro y sin dependencias: lo usan el
 // navegador (para pintar al instante) y el servidor (para guardar).
 
+import { CINE_INICIAL, cambiosDeCine, type Cine } from "./cine.ts";
+
 export const ESFERAS = [
   "roja", "dorada", "azul", "verde", "plateada", "morada", "rosa", "naranja", "turquesa", "cobre",
   "nevada", "brillante", "rayada", "plata-antigua", "gota", "finial", "campana-vidrio",
@@ -48,7 +50,7 @@ export type Config = {
 };
 
 export type Colecciones = { items: Item[]; trazos: Trazo[]; fotos: Foto[] };
-export type Estado = Colecciones & { config: Config };
+export type Estado = Colecciones & { config: Config; cine: Cine };
 export type Coleccion = keyof Colecciones;
 export type Pieza = Item | Foto;
 export const esFoto = (pieza: Pieza): pieza is Foto => "fotoId" in pieza;
@@ -56,7 +58,8 @@ export const esFoto = (pieza: Pieza): pieza is Foto => "fotoId" in pieza;
 export type Operacion =
   | { t: "poner"; coleccion: Coleccion; valor: Item | Trazo | Foto }
   | { t: "quitar"; coleccion: Coleccion; id: string }
-  | { t: "config"; cambios: Partial<Config> };
+  | { t: "config"; cambios: Partial<Config> }
+  | { t: "cine"; cambios: Partial<Cine> };
 
 export const CONFIG_INICIAL: Config = {
   forma: "clasico",
@@ -68,10 +71,12 @@ export const CONFIG_INICIAL: Config = {
   luz: true,
 };
 
-export const estadoVacio = (): Estado => ({ config: { ...CONFIG_INICIAL }, items: [], trazos: [], fotos: [] });
+export const estadoVacio = (): Estado => ({ config: { ...CONFIG_INICIAL }, cine: CINE_INICIAL, items: [], trazos: [], fotos: [] });
 
 export function aplicar(estado: Estado, op: Operacion): Estado {
   if (op.t === "config") return { ...estado, config: { ...estado.config, ...op.cambios } };
+  // Lo guardado antes no tiene sesión de cine.
+  if (op.t === "cine") return { ...estado, cine: { ...CINE_INICIAL, ...estado.cine, ...op.cambios } };
 
   const lista: { id: string }[] = estado[op.coleccion];
   if (op.t === "quitar") {
@@ -92,6 +97,8 @@ export function invertir(estado: Estado, ops: Operacion[]): Operacion[] {
   const inversas: Operacion[] = [];
   let actual = estado;
   for (const op of ops) {
+    // La película no se "deshace": es de quien la está viendo ahora.
+    if (op.t === "cine") continue;
     if (op.t === "config") {
       const claves = Object.keys(op.cambios) as (keyof Config)[];
       const previos = Object.fromEntries(claves.map((k) => [k, actual.config[k]]));
@@ -158,6 +165,7 @@ const VALORES_CONFIG: { [K in keyof Config]: (v: unknown) => boolean } = {
 
 export function validarOperacion(op: unknown): Operacion | null {
   if (!esObjeto(op)) return null;
+  if (op.t === "cine") return cambiosDeCine(op.cambios) ? { t: "cine", cambios: op.cambios } : null;
   if (op.t === "config") {
     if (!esObjeto(op.cambios)) return null;
     const entradas = Object.entries(op.cambios);

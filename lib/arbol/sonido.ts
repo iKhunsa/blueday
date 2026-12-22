@@ -30,6 +30,16 @@ export function campanita() {
   nota(base * 1.5, 0.05, 0.3, 0.05);
 }
 
+/** Ronroneo: pulsos graves y seguidos. */
+export function ronroneo() {
+  for (let i = 0; i < 70; i++) nota(52 + (i % 2) * 6, i * 0.055, 0.05, 0.09, "sawtooth");
+}
+
+/** Sorbo: unas burbujas que suben. */
+export function sorbo() {
+  for (let i = 0; i < 9; i++) nota(230 + i * 34 + Math.random() * 60, 0.45 + i * 0.07, 0.07, 0.05, "triangle");
+}
+
 export function golpecito() {
   nota(260, 0, 0.15, 0.08, "triangle");
 }

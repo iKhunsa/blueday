@@ -1,0 +1,141 @@
+// Las cosas que hacen que la sala parezca vivida: cuadros, reloj, lámpara de pie,
+// plantas, perchero, cascanueces, guirnaldas sobre las ventanas. Cada uno mira a
+// +Z; los de pared tienen el dorso en z = 0 y los de suelo se apoyan en y = 0.
+import { Color, Group, PointLight, Vector3 } from "three";
+import { caja, capsula, elipsoide, esfera, restar, toro, tubo } from "@/lib/arbol/voxel/formas";
+import { ruido, voxelizar, type Parte, type Vec3 } from "@/lib/arbol/voxel/rejilla";
+import { halos } from "./brillos";
+import { geometria, malla } from "./malla";
+
+const voxel = (lado: number, partes: Parte[]) => malla(geometria(voxelizar(lado, partes)));
+const bloque = (c: Vec3, s: Vec3, color: Parte["c"], m: Parte["m"] = "mate"): Parte => ({ f: caja(c, s), c: color, m });
+const hojas = (x: number, y: number, z: number) =>
+  ["#1f4d3b", "#285a43", "#326344"][Math.floor(ruido(Math.round(x * 30), Math.round(y * 30), Math.round(z * 30)) * 3)];
+
+/** Cuadro enmarcado con un paisaje nevado, una casita o un corazón. */
+export function cuadro(motivo: "paisaje" | "casita" | "corazon", w = 0.55, h = 0.42): Group {
+  const marco = (c: Vec3, s: Vec3) => bloque(c, s, "#c6a15b", "metal");
+  const pintura: Parte["c"] = (x, y) => {
+    const u = x / w, v = y / h;
+    if (motivo === "corazon") {
+      const [a, b] = [u * 1.5, v * 1.3 + 0.1];
+      return (a * a + b * b - 0.45) ** 3 - a * a * b ** 3 < 0 ? "#b3232b" : "#efe3c8";
+    }
+    if (motivo === "casita") {
+      if (Math.abs(u) < 0.35 && v < 0 && v > -0.6) return Math.abs(u) < 0.09 && v < -0.25 ? "#ffd27a" : "#8a3338";
+      if (v >= 0 && v < 0.45 - Math.abs(u)) return "#e8f0fc";
+      return v < -0.55 ? "#e8f0fc" : "#1c2c52";
+    }
+    if (v < -0.35 + 0.15 * Math.sin(u * 4)) return "#e8f0fc";
+    if (v < 0.25 - Math.abs(u + 0.3) * 1.4 || v < 0.45 - Math.abs(u - 0.35) * 1.6) return "#285a43";
+    return Math.hypot(u - 0.45, v - 0.55) < 0.17 ? "#f4ecc8" : "#2b4775";
+  };
+  return new Group().add(voxel(0.022, [
+    bloque([0, 0, 0.02], [w, h, 0.012], pintura),
+    marco([0, h + 0.03, 0.035], [w + 0.06, 0.035, 0.03]), marco([0, -h - 0.03, 0.035], [w + 0.06, 0.035, 0.03]),
+    marco([w + 0.03, 0, 0.035], [0.035, h, 0.03]), marco([-w - 0.03, 0, 0.035], [0.035, h, 0.03]),
+  ]));
+}
+
+export function reloj(): Group {
+  return new Group().add(voxel(0.018, [
+    { f: tubo([[0, 0, 0], [0, 0, 0.07]], 0.33), c: "#5b3a26", m: "satinado" },
+    { f: toro([0, 0, 0.08], 0.29, 0.03), c: "#c6a15b", m: "metal" },
+    bloque([0, 0, 0.07], [0.19, 0.19, 0.012], "#f2ead8"),
+    ...Array.from({ length: 12 }, (_, i) =>
+      bloque([Math.sin((i * Math.PI) / 6) * 0.22, Math.cos((i * Math.PI) / 6) * 0.22, 0.09], [0.014, 0.014, 0.01], "#2b2026")),
+    { f: capsula([0, 0, 0.1], [-0.02, 0.17, 0.1], 0.012), c: "#161b26" },
+    { f: capsula([0, 0, 0.11], [0.11, 0.06, 0.11], 0.016), c: "#161b26" },
+    { f: esfera([0, 0, 0.12], 0.028), c: "#c6a15b", m: "metal" },
+  ]));
+}
+
+/** Guirnalda de pino con bolas y lazos, para colgar sobre una ventana. */
+export function festonVentana(ancho = 1.9): Group {
+  const punto = (t: number): Vec3 => [t * ancho - ancho / 2, -(Math.sin(t * Math.PI * 2) ** 2) * 0.16, 0.06];
+  const piezas = Array.from({ length: 70 }, (_, i): Parte => {
+    const [x, y, z] = punto(i / 69);
+    return { f: esfera([x, y + (ruido(i, 1, 1) - 0.5) * 0.08, z + (ruido(i, 2, 2) - 0.5) * 0.08], 0.075), c: hojas };
+  });
+  return new Group().add(voxel(0.028, [
+    ...piezas,
+    ...[0.12, 0.32, 0.68, 0.88].map((t, i): Parte => {
+      const [x, y] = punto(t);
+      return { f: esfera([x, y - 0.03, 0.15], 0.055), c: i % 2 ? "#c6a15b" : "#b11112", m: "satinado" };
+    }),
+    ...[0, 0.5, 1].flatMap((t): Parte[] => {
+      const [x, y] = punto(t);
+      return [-1, 1].map((s): Parte => ({ f: capsula([x, y, 0.15], [x + s * 0.11, y - 0.14, 0.14], 0.035), c: "#a3232b", m: "tela" }));
+    }),
+  ]));
+}
+
+/** Lámpara de pie con pantalla de tela; devuelve su luz para poder apagarla. */
+export function lampara(): { grupo: Group; luz: PointLight; aura: ReturnType<typeof halos> } {
+  const luz = new PointLight("#ffc27a", 5, 6, 1.6);
+  luz.position.set(0, 2.55, 0);
+  const aura = halos([new Vector3(0, 2.55, 0)], [new Color("#ffb45a")], 1.5, 0.35);
+  const grupo = new Group().add(
+    voxel(0.035, [
+      { f: elipsoide([0, 0.04, 0], [0.3, 0.06, 0.3]), c: "#43251f", m: "satinado" },
+      { f: tubo([[0, 0, 0], [0, 2.4, 0]], 0.04), c: "#c6a15b", m: "metal" },
+      {
+        f: restar(tubo([[0, 2.38, 0], [0, 2.86, 0]], (t) => 0.42 - t * 0.17), tubo([[0, 2.3, 0], [0, 2.95, 0]], (t) => 0.37 - t * 0.17)),
+        c: (_x, y) => (y < 2.45 || y > 2.8 ? "#c6a15b" : "#f4d9a4"), m: "luz",
+      },
+    ]),
+    luz, aura,
+  );
+  return { grupo, luz, aura };
+}
+
+export function planta(flor = true): Group {
+  const hojarasca = Array.from({ length: 46 }, (_, i): Parte => {
+    const a = i * 2.4, t = i / 45, r = 0.34 * (1 - t * 0.6);
+    const p: Vec3 = [Math.sin(a) * r, 0.5 + t * 0.62, Math.cos(a) * r];
+    return { f: capsula([0, 0.42 + t * 0.4, 0], p, 0.045), c: flor && t > 0.82 ? "#c0262c" : hojas };
+  });
+  return new Group().add(voxel(0.03, [
+    { f: tubo([[0, 0, 0], [0, 0.42, 0]], (t) => 0.18 + t * 0.07), c: "#a4553a", m: "satinado" },
+    { f: toro([0, 0.02, 0], 0.001, 0.001), c: "#a4553a" },
+    bloque([0, 0.44, 0], [0.24, 0.025, 0.24], "#8b432d"),
+    ...hojarasca,
+  ]));
+}
+
+export function cascanueces(): Group {
+  return new Group().add(voxel(0.022, [
+    bloque([0, 0.04, 0], [0.19, 0.04, 0.13], "#285a43"),
+    ...[-0.07, 0.07].flatMap((x): Parte[] => [
+      bloque([x, 0.13, 0.02], [0.055, 0.05, 0.08], "#161b26", "satinado"),
+      bloque([x, 0.32, 0], [0.05, 0.15, 0.055], "#e4d5b8"),
+    ]),
+    bloque([0, 0.62, 0], [0.15, 0.16, 0.09], "#a3232b", "tela"),
+    bloque([0, 0.62, 0.1], [0.02, 0.15, 0.01], "#c6a15b", "metal"),
+    bloque([0, 0.49, 0.1], [0.155, 0.025, 0.012], "#161b26"),
+    ...[-0.2, 0.2].map((x) => bloque([x, 0.6, 0], [0.045, 0.16, 0.055], "#8a171d", "tela")),
+    bloque([0, 0.91, 0], [0.115, 0.12, 0.095], "#e8b98f"),
+    bloque([0, 0.84, 0.095], [0.1, 0.06, 0.02], "#f2ead8"),
+    bloque([0, 0.9, 0.11], [0.08, 0.018, 0.012], "#43251f"),
+    ...[-0.05, 0.05].map((x) => bloque([x, 0.96, 0.1], [0.018, 0.018, 0.012], "#161b26")),
+    bloque([0, 1.16, 0], [0.13, 0.14, 0.11], "#161b26", "satinado"),
+    bloque([0, 1.06, 0.01], [0.14, 0.02, 0.12], "#c6a15b", "metal"),
+    { f: esfera([0, 1.34, 0], 0.045), c: "#b11112" },
+  ]));
+}
+
+/** Perchero con gorro, bufanda y abrigo, junto a la puerta. */
+export function perchero(): Group {
+  return new Group().add(voxel(0.035, [
+    { f: elipsoide([0, 0.04, 0], [0.32, 0.06, 0.32]), c: "#43251f", m: "satinado" },
+    { f: tubo([[0, 0, 0], [0, 3.1, 0]], 0.055), c: "#5b3a26", m: "satinado" },
+    ...[0, 1, 2, 3].map((i): Parte => {
+      const a = (i * Math.PI) / 2 + 0.5;
+      return { f: capsula([0, 2.9, 0], [Math.sin(a) * 0.3, 3.08, Math.cos(a) * 0.3], 0.035), c: "#c6a15b", m: "metal" };
+    }),
+    { f: tubo([[0.14, 2.9, 0.26], [0.18, 1.65, 0.3]], (t) => 0.14 + t * 0.14), c: "#2d4658", m: "tela" },
+    { f: tubo([[-0.26, 3.0, 0.1], [-0.3, 2.2, 0.18]], 0.06), c: (_x, y) => (Math.floor(y * 9) % 2 ? "#a3232b" : "#e4d5b8"), m: "tela" },
+    { f: elipsoide([0.02, 3.2, -0.08], [0.2, 0.14, 0.2]), c: "#8a171d", m: "tela" },
+    { f: esfera([0.02, 3.38, -0.08], 0.07), c: "#f2ead8", m: "tela" },
+  ]));
+}

@@ -1,7 +1,7 @@
 // Renderizador: cámara, luz, calidad y actualización incremental de la escena.
 import {
   ACESFilmicToneMapping, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, InstancedMesh, Mesh,
-  MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Plane, PMREMGenerator, PointLight, Ray, Raycaster, Scene,
+  Euler, MeshBasicMaterial, Object3D, PCFShadowMap, Points, Quaternion, PerspectiveCamera, Plane, PMREMGenerator, PointLight, Ray, Raycaster, Scene,
   SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -17,6 +17,7 @@ import { apoyoDe, lineaDe } from "@/lib/arbol/trayectorias";
 import { follaje } from "@/lib/arbol/voxel/follaje";
 import { ALTURA_OJOS } from "@/lib/arbol/unidades";
 import { arbol } from "./arbol3d";
+import { agrupar, type Foco } from "./brillos";
 import { liberar, pieza, punta, tramo, type Objeto } from "./colgantes";
 import { escenario, type Escenario3D } from "./decorado";
 import { capaDepuracion, depurando } from "./depurar";
@@ -96,7 +97,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   render.shadowMap.autoUpdate = false;
 
   const escena = new Scene();
-  const camara = new PerspectiveCamera(caminante ? APERTURA_ANDANDO : APERTURA, FORMATO, 0.1, 90);
+  const camara = new PerspectiveCamera(caminante ? APERTURA_ANDANDO : APERTURA, FORMATO, 0.1, 600);
 
   if (perfil.reflejos) {
     const pmrem = new PMREMGenerator(render);
@@ -126,14 +127,18 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     luz.position.set(x, y, z);
     return luz;
   };
-  // Resplandor cálido de las luces del árbol, agrupado en pocos puntos.
-  const resplandor = [punto("#f1b56b", 0, 1.6, 2.4), punto("#f1b56b", -1.6, 3, -0.8), punto("#f1b56b", 1.4, 3.6, 0.8), punto("#f1b56b", 0, 2, -2.3)];
+  // Luz real de las tiras (se reparte según dónde estén) y de la estrella. El
+  // número de luces es fijo: cambiarlo obligaría a recompilar los materiales.
+  const focos = Array.from({ length: 8 }, () => punto("#ffd9a0", 0, 2, 0, 6.5));
+  const estrella = punto("#ffd27a", 0, 5, 0, 11);
   const lamparas = caminante ? [punto("#f1b56b", -4.5, 4.5, 7, 12), punto("#f1b56b", 4.5, 4.5, 6, 12), punto("#f1b56b", 4.5, 4.5, 0, 11)] : [];
   lamparas.forEach((l) => (l.intensity = 16));
 
   const decorado = new Group();
   const colgado = new Group();
-  escena.add(cielo, sol, relleno, contraluz, ...resplandor, ...lamparas, decorado, colgado);
+  escena.add(camara, cielo, sol, relleno, contraluz, ...lamparas, decorado, colgado);
+  // Giran con el árbol.
+  colgado.add(...focos, estrella);
 
 
   let composicion: EffectComposer | null = null;
@@ -200,6 +205,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     // La vista previa se ajusta a la rama sin saltos.
     if (destino) destino.grupo.position.lerp(destino.pos, quieto.matches ? 1 : Math.min(1, dt * 18));
     const reloj = quieto.matches ? 0 : t;
+    avanzarGestos();
     fondo?.animar(reloj);
     objetos.forEach(({ objeto }) => objeto.animar?.(reloj));
     pintar();
@@ -280,9 +286,6 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       luzApagada = apagada;
       sombras = true;
     }
-    const hayLuces = trazos.some((t) => t.clase === "luz");
-    resplandor.forEach((l) => (l.intensity = noche && hayLuces ? 1.7 : 0));
-
     const arbolDe = `${config.forma}${config.tamano}`;
     const vivos = new Set<string>();
     const poner = (id: string, firma: string, crear: () => Objeto, colocacion?: Colocacion) => {
@@ -337,20 +340,13 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     }
     if (config.punta) {
       const tipo = config.punta;
-      poner("punta", arbolDe + tipo + config.encendido, () => {
-        const objeto = punta(tipo, config, config.encendido);
-        if (config.encendido) {
-          const [x, y] = follaje(config).copa;
-          objeto.grupo.add(Object.assign(new PointLight("#ffe2a6", 1.6, 2.5, 1.6), { name: "halo" }));
-          objeto.grupo.getObjectByName("halo")!.position.set(x, y + 0.3, 0.4);
-        }
-        return objeto;
-      });
+      poner("punta", arbolDe + tipo + config.encendido, () => punta(tipo, config, config.encendido));
     }
     for (const id of [...objetos.keys()]) if (!vivos.has(id)) {
       quitar(id);
       sombras = true;
     }
+    iluminar(config, apagada);
     if (depurar) {
       if (depuracion) colgado.remove(depuracion);
       const colocaciones = [...objetos.values()].flatMap((o) => (o.colocacion ? [o.colocacion] : []));
@@ -359,6 +355,24 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     colgado.rotation.y = torno;
     if (sombras) render.shadowMap.needsUpdate = true;
     pendiente = true;
+  }
+
+  function iluminar(config: Estado["config"], apagada: boolean) {
+    const bombillas = [...objetos.values()].flatMap((o) => (o.objeto.grupo.userData.focos ?? []) as Foco[]);
+    const manchas = agrupar(bombillas, focos.length);
+    // A oscuras destacan más.
+    const fuerza = apagada ? 4.6 : 2.6;
+    focos.forEach((luz, i) => {
+      const mancha = manchas[i];
+      luz.intensity = mancha ? fuerza * Math.min(1, 0.35 + mancha.cuantos / 14) : 0;
+      if (mancha) {
+        luz.position.copy(mancha.pos);
+        luz.color.copy(mancha.color);
+      }
+    });
+    const [x, y, z] = follaje(config).copa;
+    estrella.position.set(x, y + 0.3, z + 0.5);
+    estrella.intensity = config.punta ? (apagada ? 6 : 3.5) * (config.encendido ? 1.3 : 1) : 0;
   }
 
   function girar(radianes: number) {
@@ -435,15 +449,140 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     return mejor;
   }
 
-  /** ¿El puntero está sobre el interruptor de la puerta? */
-  function tocaInterruptor(clientX: number, clientY: number): boolean {
-    const tecla = fondo?.frente.getObjectByName("interruptor");
-    if (!tecla || !fondo!.frente.visible) return false;
+  /** Qué cosa usable hay bajo el puntero (lo primero que toca el rayo). */
+  function tocar(clientX: number, clientY: number): string | null {
+    if (!fondo?.frente.visible) return null;
     const caja = lienzo.getBoundingClientRect();
     puntero.set(((clientX - caja.left) / caja.width) * 2 - 1, -((clientY - caja.top) / caja.height) * 2 + 1);
     rayo.setFromCamera(puntero, camara);
-    return rayo.intersectObject(tecla, true).length > 0;
+    const tocados = rayo.intersectObjects([fondo.grupo, fondo.frente, ...(arbolActual ? [arbolActual] : [])], true);
+    // El cristal y los halos no estorban.
+    const primero = tocados.find((t) => !(t.object instanceof Points));
+    return primero ? buscar(primero.object, "accion") : null;
   }
+
+  // ---- gestos: objetos que viajan a la mano y vuelven ----
+  type Gesto = { objeto: Object3D; desde: Vector3; giro: Quaternion; hasta: Vector3; fin: Quaternion; inicio: number; dura: number; listo: () => void };
+  const gestos: Gesto[] = [];
+  const mover = (objeto: Object3D, hasta: Vector3, fin: Quaternion, segundos: number) =>
+    new Promise<void>((listo) => {
+      gestos.push({
+        objeto, desde: objeto.position.clone(), giro: objeto.quaternion.clone(), hasta, fin,
+        inicio: performance.now(), dura: (quieto.matches ? 0.01 : segundos) * 1000, listo,
+      });
+    });
+  const avanzarGestos = () => {
+    for (let i = gestos.length - 1; i >= 0; i--) {
+      const g = gestos[i];
+      const k = Math.min(1, (performance.now() - g.inicio) / g.dura);
+      const s = k * k * (3 - 2 * k);
+      g.objeto.position.lerpVectors(g.desde, g.hasta, s);
+      g.objeto.quaternion.slerpQuaternions(g.giro, g.fin, s);
+      if (k === 1) {
+        gestos.splice(i, 1);
+        g.listo();
+      }
+    }
+  };
+  const esperar = (ms: number) => new Promise((listo) => window.setTimeout(listo, ms));
+  const inclinado = (x: number, y = 0, z = 0) => new Quaternion().setFromEuler(new Euler(x, y, z));
+  /** Dónde estaba cada cosa antes de cogerla. */
+  const sitios = new Map<Object3D, { padre: Object3D; pos: Vector3; giro: Quaternion }>();
+  const coger = (objeto: Object3D) => {
+    sitios.set(objeto, { padre: objeto.parent!, pos: objeto.position.clone(), giro: objeto.quaternion.clone() });
+    camara.attach(objeto);
+  };
+  const devolver = async (objeto: Object3D) => {
+    const sitio = sitios.get(objeto);
+    if (!sitio) return;
+    sitios.delete(objeto);
+    sitio.padre.attach(objeto);
+    await mover(objeto, sitio.pos, sitio.giro, 0.5);
+  };
+
+  let enMano: number | null = null;
+  let ocupado = false;
+  let sorbos = 4;
+
+  async function beber() {
+    const { grupo, llenar } = fondo!.taza!;
+    coger(grupo);
+    await mover(grupo, new Vector3(0.03, -0.24, -0.55), inclinado(0.15, -0.3), 0.55);
+    await esperar(350);
+    await mover(grupo, new Vector3(0, -0.17, -0.44), inclinado(0.95), 0.5);
+    sorbos--;
+    llenar(sorbos / 4);
+    await esperar(900);
+    await mover(grupo, new Vector3(0.03, -0.24, -0.55), inclinado(0.15, -0.3), 0.45);
+    await devolver(grupo);
+    // La siguiente vez que se vacíe, ya estará servida otra.
+    if (!sorbos) {
+      await esperar(1500);
+      llenar((sorbos = 4) / 4);
+    }
+  }
+
+  /**
+   * Usa lo que se tocó. `aviso` es la pista para quien juega; `cinta`, el casete
+   * que acaba de entrar en la videocasetera.
+   */
+  async function usar(accion: string): Promise<{ aviso?: string; cinta?: number; hecho?: "gato" | "taza" }> {
+    const rincon = fondo?.rincon, mug = fondo?.taza;
+    if (ocupado || !rincon || !mug) return {};
+    const objetivo = accion === "gato" ? fondo!.grupo.getObjectByProperty("userData.accion", "gato") : undefined;
+    const sitio = accion === "taza" ? mug.grupo : accion === "gato" ? objetivo : rincon.grupo;
+    const donde = new Vector3(accion === "gato" ? -5.45 : 0, 0, accion === "gato" ? 3.5 : 0);
+    if (accion !== "gato" && sitio) sitio.getWorldPosition(donde);
+    if (Math.hypot(donde.x - camara.position.x, donde.z - camara.position.z) > 4.8) return { aviso: "Acércate un poco más" };
+
+    if (accion === "gato") {
+      fondo!.acariciar?.();
+      return { hecho: "gato", aviso: "Prrrr…" };
+    }
+    ocupado = true;
+    try {
+      if (accion === "taza") {
+        void beber().finally(() => (ocupado = false));
+        return { hecho: "taza", aviso: sorbos === 1 ? "Te acabaste la chocolatada" : "Mmm, chocolatada caliente" };
+      }
+      if (accion.startsWith("cinta")) {
+        const n = Number(accion.slice(5));
+        if (enMano !== null) await devolver(rincon.cintas[enMano]);
+        if (enMano === n) {
+          enMano = null;
+          return { aviso: "Dejaste el casete" };
+        }
+        enMano = n;
+        const cinta = rincon.cintas[n];
+        coger(cinta);
+        await mover(cinta, new Vector3(0.27, -0.27, -0.8), inclinado(1.15, 0, -0.15), 0.45);
+        return { aviso: `Tienes el casete ${n + 1}: toca la videocasetera` };
+      }
+      if (enMano === null) return { aviso: "Primero coge un casete" };
+      const n = enMano, cinta = rincon.cintas[n];
+      enMano = null;
+      const home = sitios.get(cinta)!;
+      sitios.delete(cinta);
+      rincon.grupo.attach(cinta);
+      // Se alinea frente a la boca y entra.
+      const frente = rincon.ranura.clone().add(new Vector3(0, -0.02, 0.3));
+      await mover(cinta, frente, inclinado(0), 0.55);
+      await mover(cinta, rincon.ranura.clone().add(new Vector3(0, -0.02, -0.17)), inclinado(0), 0.7);
+      rincon.encender(true);
+      await esperar(600);
+      // El casete reaparece en el mueble, listo para otra vez.
+      cinta.position.copy(home.pos);
+      cinta.quaternion.copy(home.giro);
+      return { cinta: n };
+    } finally {
+      if (accion !== "taza") ocupado = false;
+    }
+  }
+
+  const encenderTele = (si: boolean) => {
+    fondo?.rincon?.encender(si);
+    pendiente = true;
+  };
 
   function capturar(): Promise<Blob> {
     const actual = vista;
@@ -470,7 +609,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
   const ramaDe = (id: string) => objetos.get(id)?.colocacion?.anclaje.id;
 
-  return { actualizar, localizar, tocaInterruptor, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
+  return { actualizar, localizar, tocar, usar, encenderTele, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
 }
 
 export type Motor = ReturnType<typeof crearMotor>;

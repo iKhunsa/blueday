@@ -13,6 +13,7 @@ import { lineaDe, repartirEnLinea, type Puesto } from "@/lib/arbol/trayectorias"
 import { follaje } from "@/lib/arbol/voxel/follaje";
 import { GUIRNALDA_MODELOS } from "@/lib/arbol/voxel/guirnaldas";
 import { ESTILOS_LUZ, modeloDe, tallaDe } from "@/lib/arbol/voxel/modelos";
+import { halos } from "./brillos";
 import { geometriaDe, malla, MATERIAL_VOXEL } from "./malla";
 
 export type Objeto = { grupo: Group; animar?: (t: number) => void };
@@ -97,8 +98,9 @@ export function punta(tipo: string, config: Config, encendido: boolean): Objeto 
   const [x, y, z] = follaje(config).copa;
   // El casquillo se inserta en la copa.
   figura.position.set(x, y - 0.06, z);
-  const grupo = new Group().add(figura);
-  grupo.userData.punta = encendido;
+  // La estrella brilla siempre; con las luces encendidas, más.
+  const aura = halos([new Vector3(x, y + 0.28, z)], [new Color("#ffd98a")], encendido ? 1.1 : 0.85, encendido ? 0.6 : 0.45);
+  const grupo = new Group().add(figura, aura);
   return { grupo };
 }
 
@@ -233,6 +235,10 @@ function luces(trazo: Omit<Trazo, "id">, config: Config, encendido: boolean): Ob
   grupo.add(focos);
 
   const base = puestos.map((_, i) => new Color(colores[i % colores.length]));
+  const sitios = puestos.map((p) => new Vector3().setFromMatrixPosition(abajo(p, 0.036)));
+  // La motor reparte luces reales según dónde están las bombillas.
+  grupo.userData.focos = encendido ? sitios.map((pos, i) => ({ pos, color: base[i] })) : [];
+  if (encendido) grupo.add(halos(sitios, base, 0.34, 0.75));
   const [grupos, ritmo] = estilo === "secuencia" ? [3, 2.6] : [5, 1.2];
   const tono = new Color();
   const animar = (t: number) => {

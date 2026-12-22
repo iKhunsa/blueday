@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import Cielo from "@/components/Cielo";
+import { CINE_INICIAL } from "@/lib/arbol/cine";
+import Casetes from "./Casetes";
+import Cine from "./Cine";
 import Editor from "./Editor";
 import Entrada from "./Entrada";
 import Recorrido from "./Recorrido";
@@ -37,6 +40,18 @@ export default function PaginaArbol() {
   const { estado, conexion } = arbol;
   const [recorriendo, setRecorriendo] = useState(false);
   const listo = conexion !== "sin-sesion" && conexion !== "cargando";
+  const cine = estado.cine ?? CINE_INICIAL;
+  const [casetes, setCasetes] = useState(false);
+  /** Casete cuya pantalla cerré yo; la película sigue para los demás. */
+  const [oculta, setOculta] = useState<number | null>(null);
+  const hayPelicula = listo && cine.puesta !== null;
+  if (cine.puesta === null && oculta !== null) setOculta(null);
+
+  const meterCinta = (n: 0 | 1) => {
+    if (!cine.cintas[n].url) return setCasetes(true);
+    setOculta(null);
+    arbol.emitir({ puesta: n, play: true, pos: 0 });
+  };
 
   return (
     <>
@@ -46,6 +61,9 @@ export default function PaginaArbol() {
           <Link href="/" className="boton-arbol">← Volver</Link>
           <h1 className="font-frase sr-only text-xl italic sm:not-sr-only sm:text-2xl">Nuestro árbol</h1>
           {listo && <button onClick={() => setRecorriendo(true)} className="boton-arbol">🚶 Recorrer</button>}
+          {listo && <button onClick={() => (hayPelicula && oculta !== null ? setOculta(null) : setCasetes(true))} className="boton-arbol">
+            {hayPelicula && oculta !== null ? "📺 Ver película" : "📼 Casetes"}
+          </button>}
           <p role="status" className="w-24 text-right text-xs text-[var(--texto-suave)]">{AVISOS[conexion]}</p>
         </header>
         {conexion === "sin-sesion" ? (
@@ -56,11 +74,25 @@ export default function PaginaArbol() {
             estado={estado}
             alSalir={() => setRecorriendo(false)}
             alPulsarLuz={() => arbol.cambiar([{ t: "config", cambios: { luz: estado.config.luz === false } }])}
+            alMeterCinta={meterCinta}
+            alVerPelicula={() => setOculta(null)}
           />
         ) : escritorio ? (
           <Editor {...arbol} />
         ) : (
           <Visor estado={estado} />
+        )}
+        {casetes && (
+          <Casetes cintas={cine.cintas} alGuardar={(cintas) => arbol.emitir({ cintas })} alCerrar={() => setCasetes(false)} />
+        )}
+        {hayPelicula && oculta !== cine.puesta && cine.cintas[cine.puesta!].url && (
+          <Cine
+            key={cine.cintas[cine.puesta!].url}
+            sesion={cine}
+            desfase={arbol.desfase.current}
+            alCambiar={arbol.emitir}
+            alOcultar={() => setOculta(cine.puesta)}
+          />
         )}
       </main>
     </>

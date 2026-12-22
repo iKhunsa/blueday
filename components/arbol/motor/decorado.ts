@@ -6,6 +6,10 @@ import type { Config } from "@/lib/arbol/estado";
 import { curva, tubo } from "@/lib/arbol/voxel/formas";
 import { ruido, voxelizar, type Vec3 } from "@/lib/arbol/voxel/rejilla";
 import { geometria, MATERIAL_VOXEL } from "./malla";
+import { cascanueces, cuadro, festonVentana, lampara, perchero, planta, reloj } from "./adornos";
+import { exterior } from "./exterior";
+import { gato } from "./gato";
+import { rinconTele, taza } from "./interactivos";
 import { alfombra, chimenea, estanteria, HUECO, interruptor, mesita, puerta, sofa, ventana } from "./muebles";
 import { bloque, bloques, liso, plano, type Medida } from "./piezas3d";
 
@@ -17,6 +21,9 @@ export type Escenario3D = {
   animar: (t: number) => void;
   /** Coloca la tecla del interruptor, si la escena tiene uno. */
   pulsar?: (encendida: boolean) => void;
+  acariciar?: () => void;
+  taza?: ReturnType<typeof taza>;
+  rincon?: ReturnType<typeof rinconTele>;
 };
 
 const X = 7, Z0 = -2.7, Z1 = 11;
@@ -112,40 +119,15 @@ const nube = (cuantos: number, punto: (i: number) => Vec3, tam: number) =>
     new PointsMaterial({ color: "#eaf2fb", size: tam }),
   );
 
-/** Lo que hay al otro lado de las ventanas: cielo, luna, nieve y pinos a distintas distancias. */
-function exterior(): { grupo: Group; animar: (t: number) => void } {
-  const cielo = plano("#0d1b38");
-  const nieve = liso("#8fa6cc", { emissive: "#1c2a44", roughness: 0.8 });
-  const pinos = Array.from({ length: 46 }, (_, i) => {
-    const hondo = 3.5 + ruido(i, 1, 7) * 9.5, lado = ruido(i, 2, 7), e = 0.32 + ruido(i, 3, 7) * 0.4;
-    // La mitad detrás de la pared del fondo, la otra mitad tras la izquierda.
-    return i % 2
-      ? { x: -12 + lado * 17, z: Z0 - hondo, e }
-      : { x: -X - hondo, z: -4 + lado * 15, e };
-  });
-  const copos = nube(700, (i) => {
-    const hondo = 0.5 + ruido(i, 1, 2) * 8, lado = ruido(i, 3, 4), y = ruido(i, 5, 6) * 8;
-    return i % 2 ? [-10 + lado * 14, y, Z0 - hondo] : [-X - hondo, y, -3 + lado * 13];
-  }, 0.055);
-  const copias = [copos, copos.clone()];
-  const grupo = new Group().add(
-    bloque([60, 30, 0.2], [-8, 8, -19], cielo),
-    bloque([0.2, 30, 60], [-22, 8, 4], cielo),
-    bloque([30, 0.2, 14], [-6, -0.15, Z0 - 7.2], nieve),
-    bloque([14, 0.2, 22], [-X - 7.2, -0.15, 4], nieve),
-    bosque(pinos),
-    bloques([[[0.7, 0.44, 0.1], [-6.4, 6.4, -17]], [[0.44, 0.7, 0.1], [-6.4, 6.4, -17]], [[0.6, 0.6, 0.09], [-6.4, 6.4, -17]]], plano("#f4ecc8", 1.2)),
-    nube(260, (i) => (i % 2 ? [-20 + ruido(i, 8, 1) * 30, 2 + ruido(i, 8, 2) * 12, -18.5] : [-21.5, 2 + ruido(i, 8, 3) * 12, -10 + ruido(i, 8, 4) * 28]), 0.07),
-    ...copias,
-  );
-  return { grupo, animar: (t) => copias.forEach((c, i) => (c.position.y = i * 8 - ((t * 0.45) % 8))) };
-}
-
 function sala(): Escenario3D {
   const fuego = chimenea();
   const largo = Z1 - Z0, medio = (Z0 + Z1) / 2;
   const fuera = exterior();
   const tecla = interruptor();
+  const michi = gato();
+  const pie = lampara();
+  const chocolatada = taza();
+  const rincon = rinconTele();
   const grupo = new Group().add(
     fuera.grupo,
     suelo(),
@@ -160,6 +142,23 @@ function sala(): Escenario3D {
     en(sofa("#285a43", "#1d4231", ["#c6a15b", "#8a171d"]), -5.55, 0, 3.9, Math.PI / 2),
     en(mesita(), -5.4, 0, 0.3, 0.5),
     en(alfombra(4.6, 3.2), -4.1, 0.01, 4.2),
+    // El gato, en el cojín del sofá.
+    en(michi.grupo, -5.45, 0.95, 3.5, Math.PI / 2),
+    en(pie.grupo, -6.25, 0, 6.85),
+    // La taza, sobre la mesita de la izquierda.
+    en(chocolatada.grupo, -5.555, 0.775, 0.476, 2.6),
+    en(rincon.grupo, X - 0.62, 0, 6.3, -Math.PI / 2),
+    en(planta(), -6.3, 0, -2),
+    en(cascanueces(), 4.85, 0, -2.15),
+    en(cuadro("corazon"), 3, 4.75, Z0 + 0.16),
+    en(cuadro("paisaje", 0.75, 0.55), -5.3, 4.05, Z0 + 0.16),
+    en(cuadro("casita", 0.4, 0.5), 5.75, 2.75, Z0 + 0.16),
+    en(reloj(), 5.6, 4.45, Z0 + 0.14),
+    en(festonVentana(), VENTANA_FONDO, 4.98, Z0 + 0.36),
+    ...VENTANAS_LADO.map((z) => en(festonVentana(), -X + 0.36, 4.98, z, Math.PI / 2)),
+    en(cuadro("casita"), -X + 0.16, 3.2, 3.9, Math.PI / 2),
+    en(cuadro("paisaje", 0.8, 0.55), X - 0.16, 3.7, 6.3, -Math.PI / 2),
+    en(cuadro("corazon", 0.4, 0.4), X - 0.16, 3.2, 8.7, -Math.PI / 2),
   );
   const frente = new Group().add(
     en(pared(2 * X), 0, 0, Z1, Math.PI),
@@ -167,6 +166,12 @@ function sala(): Escenario3D {
     en(tecla.grupo, 1.55, 1.95, Z1 - 0.2, Math.PI),
     en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI),
     en(mesita(), 0, 0, 9.9, 2.8),
+    en(cuadro("paisaje", 0.7, 0.5), -3.6, 3.4, Z1 - 0.16, Math.PI),
+    en(cuadro("corazon", 0.42, 0.42), -2, 3.5, Z1 - 0.16, Math.PI),
+    en(reloj(), -0.4, 4.2, Z1 - 0.14, Math.PI),
+    en(festonVentana(2.4), 3.2, 4.75, Z1 - 0.45, Math.PI),
+    en(perchero(), 5.4, 0, 10.2, -0.6),
+    en(planta(false), 6.3, 0, 8.9),
     bloque([2 * X, 0.2, largo], [0, ALTO_SALA + 0.1, medio], liso("#3a241c")),
     bloques([Z0 + 2, medio, Z1 - 2].map((z): [Medida, Medida] => [[2 * X, 0.3, 0.42], [0, ALTO_SALA - 0.15, z]]), liso("#643c2d")),
   );
@@ -178,17 +183,28 @@ function sala(): Escenario3D {
       solidos: [
         { x0: 1.6, x1: 4.4, z0: Z0, z1: -1.55 }, // chimenea
         { x0: 6, x1: 7, z0: 0.5, z1: 3.9 }, // estantería
+        { x0: 5.95, x1: 7, z0: 5.2, z1: 7.4 }, // mueble del televisor
         { x0: -6.35, x1: -4.75, z0: 1.7, z1: 6.1 }, // sofá izquierdo
         { x0: -5, x1: -0.6, z0: 8.8, z1: 10.4 }, // sofá frontal
         { x0: -6, x1: -4.8, z0: -0.3, z1: 0.9 }, // mesita
         { x0: -0.6, x1: 0.6, z0: 9.4, z1: 10.4 }, // mesita frontal
+        { x0: -6.6, x1: -5.9, z0: 6.5, z1: 7.2 }, // lámpara
+        { x0: 4.6, x1: 5.1, z0: -2.7, z1: -1.95 }, // cascanueces
+        { x0: 5.05, x1: 5.75, z0: 9.85, z1: 10.55 }, // perchero
+        { x0: 5.95, x1: 6.65, z0: 8.55, z1: 9.25 }, // planta
       ],
     },
     animar: (t) => {
       fuego.animar(t);
       fuera.animar(t);
+      michi.animar(t);
+      chocolatada.animar(t);
+      rincon.animar(t);
     },
     pulsar: tecla.pulsar,
+    acariciar: michi.acariciar,
+    taza: chocolatada,
+    rincon,
   };
 }
 

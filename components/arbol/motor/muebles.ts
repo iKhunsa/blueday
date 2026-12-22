@@ -1,7 +1,8 @@
 // Mobiliario y detalles de la sala. Cada mueble mira a +Z y se apoya en y = 0.
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight } from "three";
+import { Color, Vector3, BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight } from "three";
 import { banda, caja, capsula, cortar, curva, elipsoide, esfera, restar, toro, tubo, unir } from "@/lib/arbol/voxel/formas";
 import { ruido, voxelizar, type Parte, type Vec3 } from "@/lib/arbol/voxel/rejilla";
+import { halos } from "./brillos";
 import { geometria, malla } from "./malla";
 import { bloque, bloques, liso, plano, type Medida } from "./piezas3d";
 
@@ -131,7 +132,12 @@ export function chimenea(): { grupo: Group; animar: (t: number) => void } {
   });
   grupo.add(voxel(0.035, [...calcetin(-0.95, "#8a171d"), ...calcetin(0.95, "#285a43"), ...velas, ...ramas,
     ...[-0.5, 0.1, 0.55].map((x): Parte => ({ f: esfera([x, 2.62, 0.52], 0.045), c: "#b11112", m: "satinado" }))]));
-  grupo.add(...llamas, lumbre);
+  // El fuego proyecta sombras; las velas, solo su halo.
+  lumbre.castShadow = true;
+  lumbre.shadow.mapSize.set(512, 512);
+  lumbre.shadow.bias = -0.004;
+  const llamitas = [-1.05, -0.86, 1.02].map((x, i) => new Vector3(x, 2.9 + (i % 2) * 0.12, 0.25));
+  grupo.add(...llamas, lumbre, halos(llamitas, llamitas.map(() => new Color("#ffb45a")), 0.45, 0.8));
 
   return {
     grupo,
@@ -178,7 +184,7 @@ export function interruptor(): { grupo: Group; pulsar: (encendida: boolean) => v
     bloque([0.025, 0.025, 0.012], [0, -0.12, 0.036], plano("#7dffa8", 1.4)),
     agarre,
   );
-  grupo.name = "interruptor";
+  grupo.userData.accion = "interruptor";
   return { grupo, pulsar: (encendida) => void (tecla.rotation.x = encendida ? -0.3 : 0.3) };
 }
 
@@ -204,12 +210,10 @@ export function puerta(): Group {
 /** Mesita con taza humeante, libro y vela. */
 export function mesita(): Group {
   const madera: Parte["c"] = (x) => (Math.floor(x * 6 + 30) % 2 ? "#643c2d" : "#6e4432");
-  return new Group().add(voxel(0.035, [
+  const vela = halos([new Vector3(0.34, 1.08, 0.2)], [new Color("#ffb45a")], 0.4, 0.8);
+  return new Group().add(vela, voxel(0.035, [
     { f: caja([0, 0.72, 0], [0.55, 0.05, 0.4], 0.02), c: madera, m: "satinado" },
     ...[-0.45, 0.45].flatMap((x) => [-0.3, 0.3].map((z): Parte => ({ f: caja([x, 0.34, z], [0.045, 0.35, 0.045]), c: "#43251f" }))),
-    { f: restar(tubo([[-0.22, 0.79, 0.08], [-0.22, 0.95, 0.08]], 0.085), capsula([-0.22, 0.86, 0.08], [-0.22, 1.2, 0.08], 0.06)), c: "#e4d5b8", m: "satinado" },
-    { f: toro([-0.12, 0.88, 0.08], 0.055, 0.018), c: "#e4d5b8", m: "satinado" },
-    { f: elipsoide([-0.22, 0.91, 0.08], [0.06, 0.012, 0.06]), c: "#5a3222", m: "satinado" },
     { f: caja([0.18, 0.8, -0.04], [0.2, 0.035, 0.15], 0.008), c: "#8a171d" },
     { f: caja([0.18, 0.845, -0.04], [0.18, 0.012, 0.14]), c: "#e4d5b8" },
     { f: tubo([[0.34, 0.78, 0.2], [0.34, 0.98, 0.2]], 0.045), c: "#e4d5b8" },

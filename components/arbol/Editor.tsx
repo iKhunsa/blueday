@@ -36,7 +36,8 @@ export default function Editor({ estado, cambiar, deshacer, puedeDeshacer }: Pro
     if (sonido) efecto();
   };
   const hacer = (ops: Operacion[], efecto: () => void = campanita) => {
-    cambiar(ops);
+    const hayLuces = ops.some((op) => op.t === "poner" && op.coleccion === "trazos" && "clase" in op.valor && op.valor.clase === "luz");
+    cambiar(hayLuces ? [...ops, { t: "config", cambios: { encendido: true } }] : ops);
     sonar(efecto);
   };
   const quitarSeleccion = () => {
