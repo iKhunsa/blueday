@@ -13,7 +13,8 @@ import {
 import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS, type Animacion } from "@/lib/arbol/animacion";
 import CuadroFoto from "./CuadroFoto";
 import BotonPantalla from "./BotonPantalla";
-import { BAILE } from "./motor/duendes";
+import { BAILE, enPulso, PULSO } from "./motor/duendes";
+import { PASOS_LADRON } from "./motor/ladron";
 import type { Dia } from "@/lib/arbol/libros";
 import PapaNoel from "./PapaNoel";
 import { acercarRadio, pausarRadio, silenciarRadio } from "@/lib/arbol/radio";
@@ -376,33 +377,35 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         if (hecho === "estrella") brillo();
         if (hecho === "trineo") setVolando(true);
         if (hecho === "muneco") {
-          // Solo sus pisadas, a compás con las zancadas (se detiene a coger el regalo).
-          for (let s = 3.4; s < 10.4; s += 0.25) if (s < 5.8 || s > 7.1) window.setTimeout(pisadaLadron, s * 1000);
+          // Solo sus pisadas, cuando cada pie llega al suelo (calla si está parado).
+          for (let n = 0; n < 30; n++) {
+            const s = (Math.PI / 2 + n * Math.PI) / PASOS_LADRON;
+            if ((s > 3.4 && s < 7.2) || (s > 8.8 && s < 12.2) || (s > 13.4 && s < 16.8)) window.setTimeout(pisadaLadron, s * 1000);
+          }
         }
         if (hecho === "duendes") {
           const luego = (s: number, que: () => void) => void window.setTimeout(que, s * 1000);
           musicaDuendes();
           abrirPuerta();
-          // Sus pisadas y saltos suenan como los tuyos.
-          const pisar = (desde: number, hasta: number, cada: number) => {
-            for (let s = desde; s < hasta; s += cada) luego(s, paso);
+          // Sus pisadas y saltos son los tuyos, más fuertes para oírse sobre la música.
+          const FUERTE = 3.2;
+          /** Una pisada en cada pulso entre esos dos momentos. */
+          const pisar = (desde: number, hasta: number) => {
+            for (let n = Math.ceil((desde - enPulso(0)) / PULSO); enPulso(n) < hasta; n++) luego(enPulso(n), () => paso(FUERTE));
           };
-          const brincar = (desde: number, vuelo: number) => {
-            luego(desde, salto);
-            luego(desde + vuelo, aterrizaje);
+          const brincar = (desde: number, pulsos: number) => {
+            luego(desde, () => salto(FUERTE));
+            luego(desde + pulsos * PULSO, () => aterrizaje(FUERTE));
           };
-          pisar(1, 4.6, 0.19);
-          // En la ola salta uno detrás de otro (el mismo compás que la animación).
-          [0, 1, 2, 3].forEach((i) => {
-            for (let t = BAILE.ola + i * 0.248; t < BAILE.ronda; t += 1 / 0.9) if (t >= BAILE.ola) brincar(t, 0.55);
-          });
-          pisar(BAILE.ronda, BAILE.solo(0), 0.25);
-          brincar(BAILE.solo(0), 1.4);
-          brincar(BAILE.solo(3) + 0.3, 0.9);
-          pisar(BAILE.solo(0), BAILE.final, 0.5);
-          brincar(BAILE.final, 0.6);
-          brincar(BAILE.final + 0.6, 0.6);
-          pisar(BAILE.salen, BAILE.dura - 1.5, 0.19);
+          pisar(1, BAILE.ola);
+          // En la ola salta uno en cada pulso.
+          for (let n = 11; enPulso(n) < BAILE.ronda; n++) brincar(enPulso(n), 2);
+          pisar(BAILE.ronda, BAILE.final);
+          brincar(BAILE.solo(0), 3);
+          brincar(BAILE.solo(3) + PULSO, 2);
+          brincar(BAILE.final, 2);
+          brincar(BAILE.final + PULSO * 2, 2);
+          pisar(BAILE.salen, BAILE.dura - 1.5);
           [1, BAILE.ola, BAILE.ronda + 1.6, BAILE.solo(1), BAILE.solo(3), BAILE.final].forEach((t) => luego(t, () => cascabeles(0.22)));
           luego(4.6, cerrarPuerta);
           luego(BAILE.salen - 0.6, abrirPuerta);

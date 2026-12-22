@@ -24,6 +24,9 @@ function mechones(c: Vec3, r: Vec3, n: number, grueso: number, salvo: (x: number
   }).flat();
 }
 
+/** Ritmo de la zancada (radianes por segundo): una pisada cada π / PASOS_LADRON s. */
+export const PASOS_LADRON = 4.6;
+
 /** `alto`: el de verdad, de piernas largas; si no, el muñeco cabezón. */
 export function ladron(alto = true) {
   const pierna = alto ? 1.5 : 0.42, torso = alto ? 0.95 : 0.52, cabeza = alto ? 0.5 : 0.56;
@@ -97,7 +100,12 @@ export function ladron(alto = true) {
   ]);
 
   // El torso se dobla por la cadera: así nunca se separa de las piernas.
-  const tronco = new Group().add(cuerpo, rostro, ...brazos);
+  // La cabeza gira por el cuello, para poder dejarla caer.
+  const cuello = pierna + torso * 0.95;
+  const testa = new Group().add(rostro);
+  testa.position.y = cuello;
+  rostro.position.y = -cuello;
+  const tronco = new Group().add(cuerpo, testa, ...brazos);
   tronco.position.y = -pierna;
   const arriba = new Group().add(tronco);
   arriba.position.y = pierna;
@@ -110,15 +118,32 @@ export function ladron(alto = true) {
     sentar() {
       piernas.forEach((p, i) => p.rotation.set(-1.45, (i ? 1 : -1) * 0.25, 0));
       brazos.forEach((b, i) => b.rotation.set(-0.45, 0, (i ? 1 : -1) * 0.2));
-      rostro.rotation.z = 0.05;
+      testa.rotation.z = 0.08;
     },
-    /** `paso` avanza la zancada; `corre` y `agacha` 0..1; `carga`: lleva algo en brazos. */
-    animar(paso: number, corre: number, agacha: number, carga = false) {
-      const zancada = Math.sin(paso) * corre;
-      piernas.forEach((p, i) => (p.rotation.x = zancada * 0.75 * (i ? -1 : 1)));
-      brazos.forEach((b, i) => (b.rotation.x = carga ? -1.4 : -zancada * 0.8 * (i ? -1 : 1) - agacha * 1.3));
-      arriba.rotation.x = corre * 0.14 + agacha * 0.5;
-      arriba.position.y = pierna + Math.abs(Math.cos(paso)) * 0.05 * corre - agacha * 0.14;
+    /**
+     * Andar sin ninguna gana: arrastra los pies, se bambolea y los brazos y la
+     * cabeza van con retraso. `anda` y `agacha` 0..1; `suspiro` lo desinfla;
+     * `carga`: lleva algo en brazos.
+     */
+    animar(paso: number, anda: number, agacha: number, carga = false, suspiro = 0) {
+      const vaiven = Math.sin(paso) * anda;
+      piernas.forEach((p, i) => {
+        const lado = i ? -1 : 1;
+        p.rotation.set(vaiven * 0.48 * lado, 0, -lado * 0.04 * anda);
+        // El pie apenas se despega del suelo.
+        p.position.y = pierna + Math.max(0, Math.cos(paso) * lado) * 0.07 * anda;
+      });
+      // Encorvado siempre; el peso cae de un pie al otro.
+      const curva = 0.2 + agacha * 0.45 + suspiro * 0.22;
+      arriba.rotation.set(curva, -vaiven * 0.12, vaiven * 0.1);
+      arriba.position.y = pierna + (Math.abs(Math.cos(paso)) - 0.5) * 0.06 * anda - agacha * 0.14 - suspiro * 0.05;
+      const tarde = Math.sin(paso - 0.9) * anda;
+      brazos.forEach((b, i) => {
+        const lado = i ? 1 : -1;
+        // Cuelgan a plomo, pese a la joroba, y se mecen con pereza.
+        b.rotation.set(carga ? -1.4 - curva * 0.3 : -curva + tarde * 0.4 * lado - agacha * 1.1, 0, lado * (0.06 + suspiro * 0.08));
+      });
+      testa.rotation.set(0.04 + suspiro * 0.4 + Math.abs(tarde) * 0.07, tarde * 0.12, -tarde * 0.11);
     },
   };
 }

@@ -107,18 +107,18 @@ const entre = (a: number, b: number) => a + Math.random() * (b - a);
 let pie = 0;
 
 /** Pisada en calcetines sobre madera: talón sordo y suela que roza, sin notas. */
-export function paso() {
+export function paso(volumen = 1) {
   pie = 1 - pie;
-  const fuerza = entre(0.7, 1.1);
+  const fuerza = entre(0.7, 1.1) * volumen;
   ruidoSeco(entre(170, 260) + pie * 30, entre(0.1, 0.15), 0.07 * fuerza);
   ruidoSeco(entre(700, 1300), entre(0.07, 0.12), 0.01 * fuerza, entre(0.035, 0.07), "bandpass");
 }
 
 // Saltar y caer suenan al mismo volumen que caminar.
-export const salto = () => ruidoSeco(800, 0.12, 0.03, 0, "bandpass");
-export const aterrizaje = () => {
-  ruidoSeco(190, 0.2, 0.07);
-  ruidoSeco(900, 0.1, 0.01, 0.02, "bandpass");
+export const salto = (volumen = 1) => ruidoSeco(800, 0.12, 0.03 * volumen, 0, "bandpass");
+export const aterrizaje = (volumen = 1) => {
+  ruidoSeco(190, 0.2, 0.07 * volumen);
+  ruidoSeco(900, 0.1, 0.01 * volumen, 0.02, "bandpass");
 };
 
 /** Sentarse: un cojín mullido que se hunde. */
@@ -265,7 +265,7 @@ export const cerilla = () => {
 export const soplo = () => ruidoSeco(700, 0.25, 0.07, 0, "bandpass");
 
 /** La música del baile de los duendes. */
-export const musicaDuendes = () => void grabacion("duendes-baile", 0.5);
+export const musicaDuendes = () => void grabacion("duendes-baile", 0.32);
 
 /** Las pisadas del bribón: pies grandes y blandos sobre la madera. */
 export const pisadaLadron = () => {

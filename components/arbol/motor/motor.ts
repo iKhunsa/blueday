@@ -25,7 +25,7 @@ import { ANCHO_PAGINA, libro, type Hoja } from "./libro";
 import { rango, tomoDe, type Dia } from "@/lib/arbol/libros";
 import { cajaRegalo } from "./regalo";
 import { BAILE, compania } from "./duendes";
-import { ladron } from "./ladron";
+import { ladron, PASOS_LADRON } from "./ladron";
 import { despegue, nevada, volar, type Vuelo } from "./trineo";
 import { encendedor } from "./tesoros";
 import { VIRUTA, VIRUTA_HOLLIN, confeti, gorro, leno, nuez, personaje, ribete, santa } from "./sorpresas";
@@ -1572,13 +1572,13 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       new Vector3(3.4, 0, 6.5), new Vector3(3.2, 0, 10.2), new Vector3(3.2, 0, 13.2),
     ];
     // En qué segundo está en cada punto de la ruta.
-    const horas = [3.4, 4.6, 6, 8.2, 9.4, 10.6];
+    const horas = [3.4, 5.2, 7.2, 12.2, 14.8, 17];
     const ojo = new Vector3(-3.3, 3.1, 7.2);
     const centro = desde.clone().setY(desde.y + 0.25);
     const mira = new Vector3();
     let cogido = false;
     actuar({
-      dura: 12, centro, ojo,
+      dura: 18.6, centro, ojo,
       paso(t) {
         camara.updateMatrixWorld();
         // El muñeco sube a las manos y, al oír ruido, se queda de nuevo en el sofá.
@@ -1593,30 +1593,36 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         manoJugador!.mover(panza.clone().addScaledVector(derecha, 0.16), cerca, false, { agarre: 0.55, volteo: 1.3 });
         manoIzquierda!.mover(panza.addScaledVector(derecha, -0.16), cerca, false, { agarre: 0.55, volteo: 1.3 });
 
-        // El ladrón sigue su ruta.
+        // El ladrón sigue su ruta; a media huida se para a suspirar.
         let i = horas.findIndex((h) => t < h) - 1;
         if (i === -2) i = horas.length - 2;
         const g = bicho!.grupo;
-        g.visible = t > 2.7 && t < 10.7;
+        g.visible = t > 2.7 && t < 17.1;
         if (i < 0) g.position.copy(ruta[0]);
-        else g.position.lerpVectors(ruta[i], ruta[i + 1], Math.min(1, (t - horas[i]) / (horas[i + 1] - horas[i])));
+        else {
+          // Parado mientras recoge (hasta 8,8) y mientras suspira (hasta 13,4).
+          const sale = i === 2 ? 8.8 : i === 3 ? 13.4 : horas[i];
+          g.position.lerpVectors(ruta[i], ruta[i + 1], Math.min(1, Math.max(0, t - sale) / (horas[i + 1] - sale)));
+        }
         // Asoma desde detrás del árbol.
         g.scale.y = 0.45 + 0.55 * suavizar((t - 2.8) / 0.6);
-        const agacha = suavizar((t - 5.9) / 0.4) * suavizar((7.1 - t) / 0.4);
-        const corre = t < 3.4 || (t > 5.9 && t < 7) ? 0 : 1;
+        const agacha = suavizar((t - 7.1) / 0.6) * suavizar((8.9 - t) / 0.6);
+        const suspiro = suavizar((t - 12.2) / 0.5) * suavizar((13.5 - t) / 0.5);
+        const quieto_ = t < 3.4 || (t > 7.2 && t < 8.8) || (t > 12.2 && t < 13.4);
+        const anda = quieto_ ? 0 : 1;
         const hacia = i < 0 ? ojo : agacha > 0 ? botin : ruta[Math.min(i + 1, ruta.length - 1)];
         g.rotation.y = Math.atan2(hacia.x - g.position.x, hacia.z - g.position.z);
-        bicho!.animar(t * 13, corre, agacha, cogido);
-        if (!cogido && presa && t > 6.5) {
+        bicho!.animar(t * PASOS_LADRON, anda, agacha, cogido, suspiro);
+        if (!cogido && presa && t > 8) {
           cogido = true;
           presa.o.visible = false;
           cargado!.grupo.visible = true;
         }
-        if (cargado) cargado.grupo.position.y = 2.25 - agacha * 0.9;
+        if (cargado) cargado.grupo.position.y = 2.15 - agacha * 0.9;
         // La vista pasa del muñeco a lo que se mueve tras el árbol, y lo sigue.
         mira.copy(g.position).setY(1.7);
         centro.copy(desde).setY(desde.y + 0.25).lerp(mira, suavizar((t - 2.6) / 0.6));
-        fondo!.puerta!(suavizar((t - 8.6) / 0.5) * suavizar((11.4 - t) / 0.5));
+        fondo!.puerta!(suavizar((t - 14) / 0.8) * suavizar((18 - t) / 0.8));
       },
       fin() {
         casa.add(muneco);

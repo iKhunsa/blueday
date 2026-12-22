@@ -5,8 +5,12 @@ import { caja, capsula, elipsoide, esfera, toro, tubo } from "@/lib/arbol/voxel/
 import { voxelizar, type Parte } from "@/lib/arbol/voxel/rejilla";
 import { geometria, malla } from "./malla";
 
-/** Segundos que dura la visita y cuándo empieza cada número. */
-export const BAILE = { dura: 23, ola: 4.8, ronda: 7.2, solo: (i: number) => 10.2 + i * 1.5, final: 16.2, salen: 18.2 };
+/** La música va a 146 pulsos por minuto: todo cae a su compás. */
+export const PULSO = 60 / 146;
+/** El segundo en que suena el pulso `n`. */
+export const enPulso = (n: number) => 0.04 + n * PULSO;
+/** Segundos que dura la visita y cuándo empieza cada número (cada solo, cuatro pulsos). */
+export const BAILE = { dura: 23, ola: enPulso(11), ronda: enPulso(16), solo: (i: number) => enPulso(22 + i * 4), final: enPulso(38), salen: enPulso(44) };
 
 const PIEL = "#8fbf6a", ROJO = "#b3232b", VERDE = "#2f7a44", CREMA = "#f2ead8", ORO = "#d8ae4f";
 const voxel = (partes: Parte[]) => malla(geometria(voxelizar(0.022, partes)), false);
@@ -84,7 +88,8 @@ export function compania() {
       g.rotation.y = seVa > 0 ? 0 : Math.PI;
 
       // De partida: firmes (y el vaivén al andar).
-      const paso = t * 11 + i;
+      // Una pisada por pulso, todos al unísono.
+      const paso = ((t - enPulso(0)) / PULSO) * Math.PI;
       const zancada = andando ? Math.sin(paso) * 0.6 : 0;
       cuerpo.position.set(0, andando ? Math.abs(Math.cos(paso)) * 0.06 : 0, 0);
       cuerpo.rotation.set(0, 0, andando ? Math.sin(paso) * 0.07 : 0);
@@ -94,14 +99,15 @@ export function compania() {
       piernas.forEach((p) => (p.rotation.z = 0));
       if (andando || llega < 1 || seVa > 0) return;
 
-      const compas = t * Math.PI * 2;
+      // Un vaivén cada dos pulsos; con `abs` queda un rebote por pulso.
+      const compas = ((t - enPulso(0)) / (PULSO * 2)) * Math.PI * 2;
       const signo = i % 2 ? -1 : 1;
-      const solo = t >= BAILE.solo(i) && t < BAILE.solo(i) + 1.5;
+      const solo = t >= BAILE.solo(i) && t < BAILE.solo(i) + PULSO * 4;
       /** Cuánto de la ronda: entra y sale suave. */
       const ronda = suave((t - BAILE.ronda) / 0.7) * suave((BAILE.solo(0) - t) / 0.7);
       if (ronda > 0) {
         // La ronda: dan la vuelta saltando, mirando hacia donde van.
-        const a = (i / 4) * Math.PI * 2 + (t - BAILE.ronda) * ((Math.PI * 2) / 2.6);
+        const a = (i / 4) * Math.PI * 2 + (t - BAILE.ronda) * ((Math.PI * 2) / (PULSO * 6));
         g.position.x += (3.1 + Math.cos(a) * 1.25 - g.position.x) * ronda;
         g.position.z += (8 + Math.sin(a) * 1.25 - g.position.z) * ronda;
         g.rotation.y = Math.PI + (-a - Math.PI) * ronda;
@@ -113,14 +119,14 @@ export function compania() {
       } else if (t >= BAILE.final) {
         // Saltan a la vez, giran en el aire y saludan con una reverencia.
         const s = t - BAILE.final;
-        const salto = s < 1.2 ? Math.abs(Math.sin(s * Math.PI * (s < 0.6 ? 1 / 0.6 : 1 / 0.6))) * 0.55 : 0;
+        const salto = s < PULSO * 4 ? Math.abs(Math.sin((s / (PULSO * 2)) * Math.PI)) * 0.55 : 0;
         cuerpo.position.y = salto;
-        g.rotation.y = Math.PI + suave(s / 1.2) * Math.PI * 2;
-        cuerpo.rotation.x = suave((s - 1.3) / 0.35) * 0.75;
+        g.rotation.y = Math.PI + suave(s / (PULSO * 4)) * Math.PI * 2;
+        cuerpo.rotation.x = suave((s - PULSO * 4) / 0.35) * 0.75;
         brazos.forEach((b, k) => (b.rotation.z = (k ? 1 : -1) * (salto > 0 ? 2.7 : 0.6)));
         piernas.forEach((p, k) => (p.rotation.z = (k ? 1 : -1) * salto * 0.7));
       } else if (solo) {
-        const s = (t - BAILE.solo(i)) / 1.5;
+        const s = (t - BAILE.solo(i)) / (PULSO * 4);
         // Se adelanta un paso para lucirse.
         g.position.z -= Math.sin(s * Math.PI) * 1;
         if (i === 0) {
@@ -131,10 +137,10 @@ export function compania() {
           piernas[0].rotation.z = -Math.sin(s * Math.PI) * 0.8;
         } else if (i === 1) {
           // Patadas de cabaret.
-          piernas.forEach((p, k) => (p.rotation.x = -Math.max(0, Math.sin(compas * 1.6 + k * Math.PI)) * 1.6));
+          piernas.forEach((p, k) => (p.rotation.x = -Math.max(0, Math.sin(compas * 2 + k * Math.PI)) * 1.6));
           brazos.forEach((b, k) => (b.rotation.z = (k ? 1 : -1) * 1.1));
           cuerpo.rotation.x = -0.2;
-          cuerpo.position.y = Math.abs(Math.sin(compas * 1.6)) * 0.12;
+          cuerpo.position.y = Math.abs(Math.sin(compas * 2)) * 0.12;
         } else if (i === 2) {
           // El molino, con la cabeza loca.
           brazos.forEach((b, k) => (b.rotation.x = compas * 1.6 * (k ? 1 : -1)));
@@ -157,7 +163,7 @@ export function compania() {
         cabeza.rotation.z = -lado * 0.25;
       } else {
         // La ola: saltan uno detrás de otro mientras los demás se contonean.
-        const turno = Math.sin((t - BAILE.ola) * Math.PI * 2 * 0.9 - i * 1.4);
+        const turno = Math.sin(((t - enPulso(0)) / (PULSO * 4)) * Math.PI * 2 - (i * Math.PI) / 2);
         const salto = Math.max(0, turno);
         cuerpo.position.y = salto * 0.5 + Math.abs(Math.sin(compas * 2)) * 0.05;
         cuerpo.rotation.z = Math.sin(compas) * 0.22 * signo * (1 - salto);
