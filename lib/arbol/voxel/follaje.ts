@@ -8,7 +8,7 @@ export const LADO_HOJA = 0.042;
 
 /** Diámetros máximos por forma (u): el clásico queda en 4,3. */
 const RADIO_MAXIMO: Record<Config["forma"], number> = {
-  clasico: 1.93, nevado: 1.93, azul: 1.86, alto: 1.55, mesa: 1.35, frondoso: 2.1, pisos: 2, blanco: 1.9, rosa: 1.75, dorado: 1.82,
+  clasico: 1.93, nevado: 1.93, azul: 1.86, alto: 1.55, mesa: 1.35, frondoso: 2.1, pisos: 2, blanco: 1.9, rosa: 1.75, dorado: 1.82, cipres: 1.15, redondo: 1.8, lila: 1.85, otono: 1.9,
 };
 const ESCALA_TAMANO: Record<Config["tamano"], number> = { grande: 1, mediano: 0.86 };
 
@@ -20,6 +20,8 @@ const PALETAS: Partial<Record<Config["forma"], string[]>> = {
   blanco: ["#7d8b9e", "#9dabbd", "#bfcbd9", "#dbe4ee", "#f2f6fb"],
   rosa: ["#5e2b3f", "#8a415c", "#b5607c", "#d98a9f", "#f0b7c4"],
   dorado: ["#4a3512", "#6f5119", "#977226", "#c29a3c", "#e5c46a"],
+  lila: ["#35264f", "#4f3a73", "#6d5498", "#9278bd", "#bba4dd"],
+  otono: ["#4a1d12", "#7a2e17", "#a9501c", "#cc7a22", "#e3a83a"],
 };
 
 export type Anclaje = { id: string; pos: Vec3; normal: Vec3 };
@@ -75,7 +77,10 @@ function generar(config: Pick<Config, "forma" | "tamano">): Follaje {
   const azar = aleatorio([...config.forma].reduce((s, c) => s * 31 + c.charCodeAt(0), 7) >>> 0);
   const rejilla: Rejilla = { lado: LADO_HOJA, celdas: new Map() };
   const anclajes: Anclaje[] = [];
-  const envolvente = (y: number) => radioMax * Math.max(0, (cima - y) / alto) ** 0.92;
+  // Cómo se afina hacia arriba: el clásico es casi un cono; el ciprés sube
+  // como una columna y el redondo hace cúpula.
+  const afinado = config.forma === "cipres" ? 0.5 : config.forma === "redondo" ? 0.45 : 0.92;
+  const envolvente = (y: number) => radioMax * Math.max(0, (cima - y) / alto) ** afinado;
 
   const pintar = (p: Vec3, color: string) => {
     const [i, j, k] = p.map((v) => Math.round(v / LADO_HOJA));

@@ -279,6 +279,6 @@ teléfono real.
 
 ### Más variedad en el editor
 
-6 esferas, 7 clásicos, 4 puntas, 4 regalos, 4 colores de luces, 6 guirnaldas y 5 formas de árbol
-(frondoso, por pisos, blanco, rosa y dorado), con miniatura de cada forma. Mismas reglas de medidas
+En dos tandas: 12 esferas, 15 clásicos, 7 puntas, 7 regalos, 7 colores de luces, 10 guirnaldas y 9 formas de árbol
+(entre ellas ciprés, redondo, lila y otoño), con miniatura de cada forma. Mismas reglas de medidas
 (centímetros), piezas conectadas y luz propia solo en lo que brilla (`lib/arbol/voxel/revisar.test.ts`).

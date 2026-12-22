@@ -126,7 +126,61 @@ function gorroPunta(): Modelo {
   ]);
 }
 
+/** Flor de nochebuena abierta. */
+function nochebuena(): Modelo {
+  const cy = SOPORTE + 0.2;
+  const petalo = (a: number, largo: number, z: number, c: string): Parte => ({
+    f: unir(capsula([0, cy, z], [Math.cos(a) * largo, cy + Math.sin(a) * largo, z], 0.03), elipsoide([Math.cos(a) * largo * 0.6, cy + Math.sin(a) * largo * 0.6, z], [0.07, 0.07, 0.03])),
+    c, m: "tela",
+  });
+  const corona = (n: number, giro: number, largo: number, z: number, c: string) =>
+    Array.from({ length: n }, (_, i) => petalo(giro + (i / n) * Math.PI * 2, largo, z, c));
+  return punta([
+    { f: capsula([0, SOPORTE * 0.6, 0], [0, cy, 0], 0.028), c: "#285a43" },
+    ...corona(6, 0.5, 0.25, -0.03, "#285a43"),
+    ...corona(6, Math.PI / 2, 0.22, 0.01, "#b11112"),
+    ...corona(5, Math.PI / 2 + 0.6, 0.13, 0.055, "#d9312b"),
+    ...[[0, 0], [0.035, 0.02], [-0.03, 0.025], [0, -0.035]].map(([x, y]): Parte => ({ f: esfera([x, cy + y, 0.1], 0.026), c: "#ffd96a", m: "luz" })),
+  ]);
+}
+
+/** Cuatro puntas largas y cuatro cortas, como una brújula. */
+function estrellaPolar(): Modelo {
+  const cy = SOPORTE + 0.3;
+  const rayo = (a: number, largo: number, c: string): Parte => ({
+    f: tubo(curva((t): Vec3 => [Math.cos(a) * largo * t, cy + Math.sin(a) * largo * t, 0], 10), (t) => 0.055 * (1 - t) + 0.012),
+    c, m: "metal",
+  });
+  return punta([
+    { f: capsula([0, SOPORTE * 0.6, 0], [0, cy - 0.1, 0], 0.022), c: ORO_OSCURO, m: "metal" },
+    ...[0, 1, 2, 3].map((i) => rayo((i * Math.PI) / 2, i === 1 ? 0.34 : 0.27, "#ead9a0")),
+    ...[0, 1, 2, 3].map((i) => rayo(Math.PI / 4 + (i * Math.PI) / 2, 0.15, ORO)),
+    { f: elipsoide([0, cy, 0], [0.065, 0.065, 0.07]), c: "#fff6d8", m: "luz" },
+  ]);
+}
+
+/** Corona de rey, con sus piedras. */
+function coronaPunta(): Modelo {
+  const R = 0.14, y0 = SOPORTE + 0.02;
+  return punta([
+    { f: capsula([0, SOPORTE * 0.6, 0], [0, y0 + 0.02, 0], 0.035), c: ORO_OSCURO, m: "metal" },
+    { f: elipsoide([0, y0 + 0.01, 0], [R, 0.03, R]), c: ORO_OSCURO, m: "metal" },
+    { f: toro([0, y0 + 0.03, 0], R, 0.034, "y"), c: ORO, m: "metal" },
+    ...Array.from({ length: 6 }, (_, i): Parte[] => {
+      const a = (i / 6) * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R;
+      return [
+        { f: tubo(curva((t): Vec3 => [x, y0 + 0.03 + t * 0.17, z], 8), (t) => 0.045 * (1 - t) + 0.014), c: ORO, m: "metal" },
+        { f: esfera([x, y0 + 0.215, z], 0.024), c: "#fff0c2", m: "luz" },
+        { f: esfera([x * 1.2, y0 + 0.035, z * 1.2], 0.022), c: i % 2 ? "#b11112" : "#2f8288", m: "vidrio" },
+      ];
+    }).flat(),
+  ]);
+}
+
 export const PUNTAS_MODELOS: Record<string, () => Modelo> = {
+  nochebuena,
+  "estrella-polar": estrellaPolar,
+  "corona-punta": coronaPunta,
   "estrella-cristal": () => estrella(6, 0.29, 0.11, "#a9cfe8", "#eef8ff"),
   luna,
   "corazon-punta": corazonPunta,

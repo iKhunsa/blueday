@@ -93,7 +93,28 @@ function bolsa(): Modelo {
   ], [0, -lado / 2, 0], "suelo");
 }
 
+/** Bombonera en forma de corazón, con su lazo. */
+function cajaCorazon(): Modelo {
+  const R = 0.3, alto = 0.2, lado = 0.012;
+  const corazon = (y0: number, y1: number, k: number) => ({
+    d: (x: number, y: number, z: number) => {
+      const X = (x / (R * k)) * 1.16, Y = (-z / (R * k)) * 1.14 + 0.12;
+      const v = (X * X + Y * Y - 1) ** 3 - X * X * Y ** 3;
+      return Math.max(Math.sign(v) * Math.min(Math.abs(v) ** (1 / 3), 0.4) * R * 0.5, y0 - y, y - y1);
+    },
+    min: [-R * 1.2, y0, -R * 1.2] as Vec3, max: [R * 1.2, y1, R * 1.2] as Vec3,
+  });
+  return modelo(lado, [
+    { f: corazon(0, alto, 1), c: "#b11112", m: "satinado" },
+    { f: corazon(alto * 0.68, alto + lado, 1.06), c: "#8a171d", m: "satinado" },
+    ...lazo({ centro: [0, alto + 0.025, 0], ancho: 0.3, cinta: 0.05, color: "#f2ece0", sombra: "#d8cfbd", grosor: lado * 1.15, alzado: 0.45, cabos: 0.25 }),
+  ], [0, -lado / 2, 0], "suelo");
+}
+
 export const REGALOS_MODELOS: Record<string, () => Modelo> = {
+  "regalo-lila": () => regalo({ ancho: 0.4, alto: 0.34, fondo: 0.4, lado: 0.018, papel: "#9a7ab8", sombra: "#7b5c99", cinta: "#e4d5b8", cintaSombra: "#bfae8c" }),
+  "regalo-largo": () => regalo({ ancho: 0.82, alto: 0.2, fondo: 0.26, lado: 0.016, papel: "#285a43", sombra: "#1d4231", rayas: "#e4d5b8", cinta: "#b11112", cintaSombra: "#8a171d" }),
+  "caja-corazon": cajaCorazon,
   "regalo-rojo": () => regalo({ ancho: 0.54, alto: 0.46, fondo: 0.54, lado: 0.02, papel: "#b11112", sombra: "#8a171d", cinta: "#e4d5b8", cintaSombra: "#bfae8c" }),
   "regalo-verde": () => regalo({ ancho: 0.78, alto: 0.38, fondo: 0.54, lado: 0.023, papel: "#285a43", sombra: "#1d4231", cinta: "#c6a15b", cintaSombra: "#96753a" }),
   "regalo-azul": () => regalo({ ancho: 0.36, alto: 0.62, fondo: 0.32, lado: 0.018, papel: "#345d69", sombra: "#27464f", cinta: "#e4d5b8", cintaSombra: "#bfae8c" }),

@@ -16,6 +16,24 @@ const banda2 = (color: string, alto: number): Acabado["patron"] => (_x, y, _z, r
 const alterna = (v: number) => (Math.floor(v) & 1) === 1;
 
 const ACABADOS: Record<string, Acabado> = {
+  fresa: { c: "#e06a86", m: "vidrio", patron: (_x, y, _z, r) => (alterna((y / r) * 4 + 4) ? "#f6e3e6" : null) },
+  arlequin: {
+    c: "#553366", m: "satinado",
+    patron: (x, y, z, r) => {
+      const u = (Math.atan2(x, z) * 5) / Math.PI, v = (y / r) * 2.4;
+      return alterna(u + v + 8) !== alterna(u - v + 8) ? "#c6a15b" : null;
+    },
+  },
+  ocaso: { c: "#c2571f", m: "vidrio", patron: (_x, y, _z, r) => (y / r > 0.3 ? "#5e3a72" : y / r > -0.15 ? "#a8405a" : null) },
+  "escarcha-oro": { c: "#7d2029", m: "satinado", patron: (x, y, z, r) => (y / r > 0.1 + ruido(x * 90, 1, z * 90) * 0.4 ? ORO_CLARO : null) },
+  confeti: {
+    c: "#eee6dc", m: "nacar",
+    patron: (x, y, z) => {
+      const n = ruido(Math.round(x * 80), Math.round(y * 80), Math.round(z * 80));
+      return n > 0.93 ? "#b11112" : n > 0.86 ? "#285a43" : n > 0.8 ? "#345d69" : null;
+    },
+  },
+  glaciar: { c: "#8fb8d0", m: "vidrio", patron: (x, _y, z) => (alterna((Math.atan2(x, z) * 8) / Math.PI + 16) ? "#e6eef4" : null) },
   menta: { c: "#e9efe8", m: "satinado", patron: (x, y, z, r) => (alterna(((Math.atan2(x, z) + (y / r) * 1.6) * 8) / Math.PI) ? "#3f8f6f" : null) },
   medianoche: {
     c: "#1b2a4a", m: "vidrio",

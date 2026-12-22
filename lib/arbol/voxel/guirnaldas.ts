@@ -1,6 +1,6 @@
 // Cada guirnalda es una sarta de eslabones modelados con su eje en +X.
 // Medidas en unidades del mundo.
-import { banda, caja, capsula, cortar, curva, esfera, restar, unir } from "./formas.ts";
+import { banda, caja, capsula, cortar, curva, esfera, estrellaPuntos, prisma, restar, unir } from "./formas.ts";
 import { ORO } from "./modelo.ts";
 import { ruido, voxelizar, type Material, type Parte, type Rejilla, type Vec3 } from "./rejilla.ts";
 
@@ -59,6 +59,18 @@ const mechon = (semilla: number, tonos: [string, string]): Eslabon => ({
     });
     return [...fibras, { f: capsula([-0.026, 0, 0], [0.026, 0, 0], 0.018), c: tonos[0], m: "satinado" }];
   }),
+});
+
+/** Una piña pequeña, de escamas. */
+const racimoPinas = (semilla: number): Eslabon => ({
+  largo: 0.05,
+  rejilla: perezoso(0.0072, () => [
+    { f: esfera([0, 0, 0], 0.017), c: "#43251f", m: "mate" },
+    ...Array.from({ length: 12 }, (_, i): Parte => {
+      const h = 1 - (2 * i + 1) / 12, s = Math.sqrt(1 - h * h), a = i * 2.39996 + semilla;
+      return { f: esfera([h * 0.022, Math.cos(a) * s * 0.018, Math.sin(a) * s * 0.018], 0.008), c: i % 3 ? "#7d5637" : "#a9794f", m: "mate" };
+    }),
+  ]),
 });
 
 const oropel = (nombre: string, tonos: [string, string]): Guirnalda => ({
@@ -122,7 +134,57 @@ const argolla = (color: string): Eslabon => ({
   }),
 });
 
+/** Estrellita plana de cinco puntas. */
+const estrellita = (c: string): Eslabon => ({
+  largo: 0.058,
+  rejilla: perezoso(0.0064, () => [{ f: prisma(estrellaPuntos(5, 0.031, 0.015), 0.016, 0.005), c, m: "metal" }]),
+});
+
+/** Lacito: dos lazadas, nudo y dos cabos. */
+const lacito: Eslabon = {
+  largo: 0.072,
+  rejilla: perezoso(0.0072, () => [
+    ...[-1, 1].flatMap((s): Parte[] => [
+      { f: capsula([0, 0, 0], [s * 0.028, 0.012, 0], 0.011), c: "#b11112", m: "tela" },
+      { f: capsula([0, 0, 0], [s * 0.014, -0.028, 0], 0.0065), c: "#8a171d", m: "tela" },
+    ]),
+    { f: esfera([0, 0, 0.004], 0.011), c: "#8a171d", m: "tela" },
+  ]),
+};
+
 export const GUIRNALDA_MODELOS: Record<string, Guirnalda> = {
+  estrellitas: {
+    nombre: "Estrellitas",
+    eslabones: [estrellita("#d9b15f"), estrellita("#e6edf5")],
+    hueco: 0.01,
+    vuelta: (i) => Math.sin(i * 1.3) * 0.5,
+    hilo: { color: "#96753a", radio: 0.0022 },
+    caida: 0.09,
+  },
+  lacitos: {
+    nombre: "Lacitos",
+    eslabones: [lacito],
+    hueco: 0.03,
+    vuelta: () => 0,
+    hilo: { color: "#8a171d", radio: 0.003 },
+    caida: 0.1,
+  },
+  bolitas: {
+    nombre: "Bolitas de colores",
+    eslabones: ["#b11112", "#c6a15b", "#285a43", "#345d69"].map((c) => bolita(0.036, c, "vidrio")),
+    hueco: 0.004,
+    vuelta: () => 0,
+    hilo: { color: "#643c2d", radio: 0.0025 },
+    caida: 0.1,
+  },
+  pinas: {
+    nombre: "Piñas y hojas",
+    eslabones: [racimoPinas(3), mechon(8, ["#2f7a44", "#4f9a5e"])],
+    hueco: -0.004,
+    vuelta: (i) => i * 2.1,
+    hilo: { color: "#43251f", radio: 0.003 },
+    caida: 0.11,
+  },
   "oropel-oro": oropel("Oropel dorado", ["#d9b15f", "#f3dc9a"]),
   "oropel-plata": oropel("Oropel plateado", ["#8d9cb0", "#e6edf5"]),
   "oropel-rojo": oropel("Oropel rojo", ["#b11a20", "#d8444b"]),

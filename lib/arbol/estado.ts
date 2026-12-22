@@ -8,28 +8,33 @@ export const ESFERAS = [
   "roja", "dorada", "azul", "verde", "plateada", "morada", "rosa", "naranja", "turquesa", "cobre",
   "nevada", "brillante", "rayada", "plata-antigua", "gota", "finial", "campana-vidrio",
   "menta", "medianoche", "perla", "escocesa", "lunares", "zigzag",
+  "fresa", "arlequin", "ocaso", "escarcha-oro", "confeti", "glaciar",
 ] as const;
 export const CLASICOS = [
   "baston", "baston-menta", "campana", "lazo", "copo", "carambano", "pina", "corazon",
   "estrella-fieltro", "arbol-fieltro", "caramelo", "pepinillo", "corona",
   "galleta", "muneco", "bota", "cascabel", "casita", "farolillo", "muerdago",
+  "reno", "pinguino", "gatito", "tambor", "miton", "vela", "carta", "hongo",
 ] as const;
 export const REGALOS = [
   "regalo-rojo", "regalo-verde", "regalo-azul", "regalo-dorado",
   "regalo-rayas", "regalo-morado", "sombrerera", "bolsa",
   "regalo-rosa", "regalo-celeste", "regalo-kraft", "regalo-noche",
+  "regalo-lila", "regalo-largo", "caja-corazon",
 ] as const;
 export const PUNTAS = [
   "estrella-oro", "estrella-norte", "estrella-rubi", "destello", "copo-punta", "lazo-punta", "angel",
   "estrella-cristal", "luna", "corazon-punta", "gorro-punta",
+  "nochebuena", "estrella-polar", "corona-punta",
 ] as const;
 export const GUIRNALDAS = [
   "oropel-oro", "oropel-plata", "oropel-rojo", "palomitas",
   "cuentas-oro", "perlas", "cinta-roja", "cadena-papel",
   "oropel-verde", "oropel-rosa", "cascabeles", "caramelos", "arandanos", "cinta-verde",
+  "estrellitas", "lacitos", "bolitas", "pinas",
 ] as const;
-export const LUCES = ["multicolor", "calida", "azulada", "secuencia", "dorada", "rosada", "hielo", "navidad", "arcoiris"] as const;
-export const FORMAS = ["clasico", "nevado", "azul", "alto", "mesa", "frondoso", "pisos", "blanco", "rosa", "dorado"] as const;
+export const LUCES = ["multicolor", "calida", "azulada", "secuencia", "dorada", "rosada", "hielo", "navidad", "arcoiris", "ambar", "violeta", "oceano"] as const;
+export const FORMAS = ["clasico", "nevado", "azul", "alto", "mesa", "frondoso", "pisos", "blanco", "rosa", "dorado", "cipres", "redondo", "lila", "otono"] as const;
 export const TAMANOS = ["grande", "mediano"] as const;
 export const FALDAS = ["roja", "escocesa", "blanca", "verde", "estrellas", "rayas"] as const;
 

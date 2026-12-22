@@ -24,6 +24,10 @@ const ESCALAS: Record<Config["forma"], [number, number]> = {
   blanco: [1, 1],
   rosa: [0.9, 1.02],
   dorado: [0.95, 1.02],
+  cipres: [0.6, 1.06],
+  redondo: [0.98, 0.94],
+  lila: [0.95, 1],
+  otono: [1, 0.98],
 };
 const ESCALA_TAMANO: Record<Config["tamano"], number> = { grande: 1, mediano: 0.84 };
 

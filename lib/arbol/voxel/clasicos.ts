@@ -263,7 +263,115 @@ function muerdago(): Modelo {
   ], cm(3.6), cm(5), 0.0085);
 }
 
+const NEGRO = "#1c1f26";
+/** Dos ojitos en la cara delantera. */
+const ojos = (x: number, y: number, z: number, c = NEGRO): Parte[] => [-x, x].map((v): Parte => ({ f: esfera([cm(v), cm(y), cm(z)], cm(0.42)), c }));
+
+function reno(): Modelo {
+  const cuerno = (s: number): Parte => ({
+    f: unir(capsula([cm(s * 1.3), cm(2.2), 0], [cm(s * 3), cm(4.4), 0], cm(0.5)), capsula([cm(s * 2.2), cm(3.4), 0], [cm(s * 1.5), cm(4.6), 0], cm(0.45))),
+    c: "#d9bf98",
+  });
+  return conColgador([
+    { f: elipsoide([0, 0, 0], [cm(2.9), cm(3), cm(2.4)]), c: "#8a5a36" },
+    { f: elipsoide([0, cm(-1.8), cm(1.4)], [cm(1.9), cm(1.5), cm(1.7)]), c: "#d9bf98" },
+    { f: esfera([0, cm(-1.5), cm(3.1)], cm(0.85)), c: "#d9312b", m: "vidrio" },
+    cuerno(-1), cuerno(1),
+    ...[-1, 1].map((s): Parte => ({ f: capsula([cm(s * 2.2), cm(1.4), 0], [cm(s * 3.6), cm(1.9), 0], cm(0.75)), c: "#7a4d2d" })),
+    ...ojos(1.1, 0.5, 2.3),
+  ], cm(4.8), cm(7));
+}
+
+function pinguino(): Modelo {
+  return conColgador([
+    { f: elipsoide([0, cm(-0.6), 0], [cm(3), cm(4.1), cm(2.6)]), c: NEGRO, m: "satinado" },
+    { f: elipsoide([0, cm(-1.2), cm(1.3)], [cm(2.1), cm(3.1), cm(1.6)]), c: "#f2ece0" },
+    { f: capsula([0, cm(0.9), cm(2.4)], [0, cm(0.6), cm(3.5)], cm(0.5)), c: "#e8912c" },
+    { f: toro([0, cm(-0.3), 0], cm(2.7), cm(0.55), "y"), c: ROJO, m: "tela" },
+    ...[-1, 1].map((s): Parte => ({ f: capsula([cm(s * 2.7), cm(-0.8), 0], [cm(s * 3.7), cm(-2.6), 0], cm(0.7)), c: NEGRO })),
+    ...[-1.2, 1.2].map((x): Parte => ({ f: elipsoide([cm(x), cm(-4.6), cm(0.9)], [cm(1), cm(0.6), cm(1.3)]), c: "#e8912c" })),
+    ...ojos(0.9, 1.7, 2.3),
+  ], cm(3.5), cm(6));
+}
+
+function gatito(): Modelo {
+  return conColgador([
+    { f: elipsoide([0, cm(1.3), 0], [cm(2.7), cm(2.4), cm(2.2)]), c: "#23222a" },
+    { f: elipsoide([0, cm(-2), 0], [cm(2.3), cm(2.6), cm(1.9)]), c: "#23222a" },
+    ...[-1, 1].map((s): Parte => ({ f: capsula([cm(s * 1.7), cm(2.8), 0], [cm(s * 2.3), cm(4.6), 0], cm(0.7)), c: "#23222a" })),
+    { f: toro([0, cm(-0.6), 0], cm(1.8), cm(0.45), "y"), c: ROJO, m: "satinado" },
+    { f: esfera([0, cm(-1.1), cm(2)], cm(0.55)), c: ORO_CLARO, m: "metal" },
+    { f: capsula([cm(1.6), cm(-3.4), 0], [cm(3.6), cm(-2.4), 0], cm(0.55)), c: "#23222a" },
+    ...ojos(1, 1.6, 2.1, "#ffd23f"),
+    { f: esfera([0, cm(0.7), cm(2.2)], cm(0.35)), c: "#d79aa6" },
+  ], cm(5), cm(6));
+}
+
+function tambor(): Modelo {
+  const r = cm(3.6), alto = cm(2.4);
+  const cuerpo = cortar(capsula([0, -r * 2, 0], [0, r * 2, 0], r), caja([0, 0, 0], [r, alto, r]));
+  const franja = (x: number, y: number, z: number) => {
+    if (Math.abs(y) > alto - cm(0.8)) return ORO;
+    const t = ((Math.atan2(x, z) * 5) / Math.PI + 10) % 2;
+    return Math.abs(y / alto - (Math.abs(t - 1) * 1.2 - 0.6)) < 0.2 ? MARFIL : ROJO;
+  };
+  return conColgador([
+    { f: cuerpo, c: franja, m: "satinado" },
+    ...[-1, 1].map((s): Parte => ({ f: capsula([cm(-s * 2.4), cm(2.4), 0], [cm(s * 2.6), cm(4), cm(0.4)], cm(0.42)), c: "#946549" })),
+  ], cm(4.2), cm(7));
+}
+
+/** Manopla de punto. */
+function miton(): Modelo {
+  return conColgador([
+    { f: capsula([0, cm(1), 0], [0, cm(-2.4), 0], cm(2.3)), c: VERDE, m: "tela" },
+    { f: capsula([cm(1.4), cm(-0.6), 0], [cm(3.1), cm(0.8), 0], cm(1.05)), c: VERDE, m: "tela" },
+    { f: capsula([cm(-1), cm(2.9), 0], [cm(1), cm(2.9), 0], cm(1.45)), c: "#f2ece0", m: "tela" },
+    ...[[0, -1.2], [-1, -2.4], [1, -2.4], [0, -3.4]].map(([x, y]): Parte => ({ f: esfera([cm(x), cm(y), cm(2.1)], cm(0.45)), c: "#f2ece0", m: "tela" })),
+  ], cm(4.3), cm(5));
+}
+
+/** Velita de árbol con su pinza y la llama encendida. */
+function vela(): Modelo {
+  return conColgador([
+    { f: capsula([0, cm(-2.6), 0], [0, cm(1.6), 0], cm(1.15)), c: (_x, y, z) => (Math.floor((y + z) / cm(1.2)) & 1 ? ROJO : ROJO_HONDO), m: "satinado" },
+    { f: elipsoide([0, cm(3.6), 0], [cm(0.75), cm(1.35), cm(0.75)]), c: "#ffcf6a", m: "luz" },
+    { f: capsula([0, cm(2.4), 0], [0, cm(3), 0], cm(0.3)), c: NEGRO },
+    { f: elipsoide([0, cm(-3.6), 0], [cm(2.6), cm(0.75), cm(2.6)]), c: ORO, m: "metal" },
+    { f: toro([0, cm(-3.2), 0], cm(2.3), cm(0.4), "y"), c: ORO_CLARO, m: "metal" },
+  ], cm(4.9), cm(4));
+}
+
+/** Una carta cerrada con un corazón por sello. */
+function carta(): Modelo {
+  const borde = (a: Vec3, b: Vec3): Parte => ({ f: capsula(a, b, cm(0.32)), c: "#cdbb98" });
+  const z = cm(0.7);
+  return conColgador([
+    { f: caja([0, 0, 0], [cm(4.6), cm(3), cm(0.65)], cm(0.3)), c: "#f4ecd8" },
+    borde([cm(-4.2), cm(2.6), z], [0, cm(-0.2), z]), borde([cm(4.2), cm(2.6), z], [0, cm(-0.2), z]),
+    ...[-0.6, 0.6].map((x): Parte => ({ f: esfera([cm(x), cm(0.2), z], cm(0.85)), c: ROJO, m: "vidrio" })),
+    { f: capsula([0, cm(-0.8), z], [0, 0, z], cm(0.65)), c: ROJO, m: "vidrio" },
+  ], cm(3), cm(7));
+}
+
+function hongo(): Modelo {
+  const sombrero = cortar(elipsoide([0, cm(0.4), 0], [cm(4), cm(3.4), cm(4)]), caja([0, cm(2.6), 0], [cm(5), cm(2.2), cm(5)]));
+  return conColgador([
+    { f: sombrero, c: (x, y, z) => (ruido(Math.round(x * 45), Math.round(y * 45), Math.round(z * 45)) > 0.82 ? "#f4f1ea" : "#b91f24"), m: "satinado" },
+    { f: capsula([0, cm(0.4), 0], [0, cm(-3), 0], cm(1.5)), c: "#e4d5b8" },
+    { f: elipsoide([0, cm(-3.6), 0], [cm(2.1), cm(1), cm(2.1)]), c: "#e4d5b8" },
+  ], cm(3.8), cm(7));
+}
+
 export const CLASICOS_MODELOS: Record<string, () => Modelo> = {
+  reno,
+  pinguino,
+  gatito,
+  tambor,
+  miton,
+  vela,
+  carta,
+  hongo,
   galleta,
   muneco,
   bota,
