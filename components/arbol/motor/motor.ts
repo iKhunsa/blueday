@@ -23,6 +23,7 @@ import { cincel } from "./talla";
 import { ANCHO_PAGINA, libro, type Hoja } from "./libro";
 import { rango, tomoDe, type Dia } from "@/lib/arbol/libros";
 import { cajaRegalo } from "./regalo";
+import { encendedor } from "./tesoros";
 import { VIRUTA, VIRUTA_HOLLIN, confeti, gorro, leno, nuez, personaje, ribete, santa } from "./sorpresas";
 import { hornearLuz, LUZ_ARBOL } from "./luzArbol";
 import { brillo, media } from "@/lib/arbol/animacion";
@@ -71,8 +72,10 @@ export type Caminante = {
   salto: { y: number; v: number };
   /** Sentado en un sofá; `volver` es dónde se estaba de pie. */
   asiento: { x: number; z: number; rumbo: number; volver: Postura } | null;
-  /** Aviso de sonidos: pisada o aterrizaje. */
-  alSonar?: (que: "paso" | "aterrizaje") => void;
+  /** Avisos: pisada, aterrizaje o el secreto de la ventana. */
+  alSonar?: (que: "paso" | "aterrizaje" | "salio" | "entro" | "cerrada") => void;
+  /** En el jardín, tras saltar por una ventana. */
+  fuera?: boolean;
   /** Verse desde detrás. */
   tercera: boolean;
   /** Lleva puesto el gorro del perchero. */
@@ -283,6 +286,53 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
   const quieto = window.matchMedia("(prefers-reduced-motion: reduce)");
   const reloj_ = (t: number) => (quieto.matches ? 0 : t);
+
+  // ---- el secreto: saltar por una ventana abierta, y volver ----
+  /** El cuerpo en el aire, cruzando el hueco. */
+  let cruce: { inicio: number; de: Vector3; hueco: Vector3; a: Postura; pies: number; fuera: boolean } | null = null;
+  let avisado = 0;
+  function buscarVentana() {
+    const c = caminante!;
+    if (!fondo?.saltos || c.salto.v === 0) return;
+    const { x, z } = c.postura;
+    // Hacia fuera hay que saltar desde el sofá; hacia dentro, desde el jardín.
+    if (!c.fuera && (c.salto.y < 1.15 || x > -5.7)) return;
+    if (c.fuera && x < -8.3) return;
+    const v = fondo.saltos.find((s) => Math.abs(z - s.z) < 1.35);
+    if (!v) return;
+    if (!((vista?.estado.config.ventanas ?? 0) & v.bit)) {
+      if (performance.now() - avisado > 3000) {
+        avisado = performance.now();
+        c.alSonar?.("cerrada");
+      }
+      return;
+    }
+    const fuera = !c.fuera;
+    const destino = fuera
+      ? { x: -8.1, z: v.z, rumbo: Math.PI / 2, cabeceo: -0.05 }
+      : { x: -5.9, z: Math.min(5.6, Math.max(2.2, v.z)), rumbo: -Math.PI / 2, cabeceo: -0.1 };
+    cruce = { inicio: performance.now(), de: ojos.clone(), hueco: new Vector3(-7, 3.55, v.z), a: destino, pies: fuera ? 0 : 0.98, fuera };
+    c.pasos.clear();
+  }
+  function cruzar() {
+    const c = caminante!, k = Math.min(1, (performance.now() - cruce!.inicio) / (quieto.matches ? 1 : 950));
+    const s = k * k * (3 - 2 * k);
+    const { de, hueco, a, pies, fuera } = cruce!;
+    // Curva que pasa por el hueco.
+    const llega = new Vector3(a.x, ALTURA_OJOS + pies, a.z);
+    const control = hueco.clone().multiplyScalar(2).addScaledVector(de.clone().add(llega), -0.5);
+    ojos.copy(de).multiplyScalar((1 - s) ** 2).addScaledVector(control, 2 * s * (1 - s)).addScaledVector(llega, s * s);
+    const giro = Math.atan2(Math.sin(a.rumbo - mirada.rumbo), Math.cos(a.rumbo - mirada.rumbo));
+    camara.position.copy(ojos);
+    camara.rotation.set(mirada.cabeceo - Math.sin(Math.PI * s) * 0.2, mirada.rumbo + giro * s, 0, "YXZ");
+    if (k < 1) return;
+    cruce = null;
+    c.fuera = fuera;
+    c.postura = a;
+    c.salto.y = pies;
+    c.salto.v = 0;
+    c.alSonar?.(fuera ? "salio" : "entro");
+  }
   render.setAnimationLoop((ms) => {
     const t = ms / 1000;
     const dt = Math.min(0.05, t - antes);
@@ -290,12 +340,14 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     if (!pendiente && t - antes < 1 / perfil.fps - 0.002) return;
     antes = t;
     pendiente = false;
-    if (caminante && fondo) {
+    if (caminante && fondo && cruce) cruzar();
+    else if (caminante && fondo) {
       const { salto, asiento } = caminante;
+      const zona = caminante.fuera && fondo.afuera ? fondo.afuera : fondo.zona;
       // Sentado, cualquier paso levanta.
       if (asiento && caminante.pasos.size) levantarse(caminante);
       const previa = caminante.postura;
-      if (!caminante.asiento && !escenaActual && !cambio) caminante.postura = andar(previa, caminante.pasos, dt, fondo.zona, radioTronco, salto.y);
+      if (!caminante.asiento && !escenaActual && !cambio) caminante.postura = andar(previa, caminante.pasos, dt, zona, radioTronco, salto.y);
       const andando = previa !== caminante.postura;
       if (andando) {
         if (caminante.balanceo && !quieto.matches) balanceo += dt * 8;
@@ -306,7 +358,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         }
       }
       // Se cae hasta lo que haya debajo: el suelo o un mueble.
-      const piso = caminante.asiento ? salto.y : sueloEn(caminante.postura.x, caminante.postura.z, salto.y, fondo.zona);
+      const piso = caminante.asiento ? salto.y : sueloEn(caminante.postura.x, caminante.postura.z, salto.y, zona);
       if (salto.y > piso || salto.v > 0) {
         salto.v -= 14 * dt;
         salto.y = Math.max(piso, salto.y + salto.v * dt);
@@ -335,6 +387,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       camara.rotation.set(mirada.cabeceo, mirada.rumbo, 0, "YXZ");
       vestir(andando, dt);
       if (escenaActual) actuarEscena();
+      else if (!s) buscarVentana();
     }
     // La vista previa se ajusta a la rama sin saltos.
     if (destino) destino.grupo.position.lerp(destino.pos, quieto.matches ? 1 : Math.min(1, dt * 18));
@@ -378,7 +431,8 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     camara.aspect = ancho / alto;
     // En el editor se encuadra lo mismo en cualquier proporción: si es más alta, se abre en vertical.
     if (!caminante) {
-      const sobra = Math.max(1, FORMATO / camara.aspect);
+      // En pantallas muy altas se recortan los lados antes que enseñar por encima de la sala.
+      const sobra = Math.min(1.22, Math.max(1, FORMATO / camara.aspect));
       camara.fov = (2 * Math.atan(Math.tan((APERTURA * Math.PI) / 360) * sobra) * 180) / Math.PI;
     }
     camara.updateProjectionMatrix();
@@ -436,6 +490,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     if (perfil.reflejos) escena.environmentIntensity = INTENSIDAD_INDIRECTA * (apagada ? 0.4 : 1);
     fondo?.pulsar?.(!apagada);
     fondo?.lampara?.(config.lampara !== false);
+    fondo?.velas?.(config.velas ?? 0);
     fondo?.ventanas?.(config.ventanas ?? 0, apagada);
     fondo?.grupo.traverse((o) => o.userData.cuadro && o.userData.foto(config.cuadros?.[o.userData.cuadro]));
     fondo?.frente.traverse((o) => o.userData.cuadro && o.userData.foto(config.cuadros?.[o.userData.cuadro]));
@@ -549,6 +604,14 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     LUZ_ARBOL.luzGiro.value = torno;
     if (arbolActual) arbolActual.rotation.y = torno;
     render.shadowMap.needsUpdate = true;
+    pendiente = true;
+  }
+
+  /** Vuelve al encuadre de frente. */
+  function restablecer() {
+    girar(-torno);
+    acercamiento = 1;
+    colocarCamara();
     pendiente = true;
   }
 
@@ -734,6 +797,20 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       const abiertas = config.ventanas ?? 0;
       return { hecho: abiertas & bit ? "cerrar" : "abrir", cambio: { ventanas: abiertas ^ bit } };
     }
+    if (accion === "vela") {
+      const bit = 1 << objetoTocado!.userData.vela;
+      const apagadas = config.velas ?? 0;
+      atenderVela(objetoTocado!, Boolean(apagadas & bit));
+      // Cambia cuando los dedos, o la llama, llegan a la mecha.
+      await esperar(apagadas & bit ? 1900 : 1000);
+      return apagadas & bit
+        ? { hecho: "prender", aviso: "Una vela encendida", cambio: { velas: apagadas & ~bit } }
+        : { hecho: "apagar", aviso: "Vela apagada", cambio: { velas: apagadas | bit } };
+    }
+    if (accion === "billete") {
+      recogerBillete(objetoTocado!);
+      return { hecho: "billete", aviso: "¡Cien dólares! Al bolsillo" };
+    }
     if (accion === "lampara") return { hecho: "lampara", cambio: { lampara: config.lampara === false } };
     if (accion === "cuadro") {
       mecidos.push({ objeto: objetoTocado!, inicio: performance.now() });
@@ -903,7 +980,75 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         const ida = suavizar(fase / 0.72), vuelta = suavizar((fase - 0.72) / 0.28);
         const x = 0.17 - 0.33 * (ida - vuelta);
         const contacto = gato.localToWorld(new Vector3(x, lomo + Math.max(0, x) * 0.2 + Math.sin(vuelta * Math.PI) * 0.09, gato.userData.frente ? 0.05 : 0));
-        manoJugador!.mover(contacto, suavizar((t - 0.15) / 0.75) * suavizar((4.9 - t) / 0.7));
+        manoJugador!.mover(contacto, suavizar((t - 0.15) / 0.75) * suavizar((4.9 - t) / 0.7), true, { agarre: 0.22, ondea: 1 });
+      },
+    });
+  }
+
+  /**
+   * Para apagarla, los dedos pellizcan la mecha; para prenderla, la mano acerca
+   * un encendedor, que da la llama.
+   */
+  function atenderVela(vela: Object3D, prender: boolean) {
+    const mecha = vela.localToWorld(new Vector3(0, (vela.userData.alto as number) + 0.05, 0));
+    const chisquero = prender ? encendedor() : null;
+    if (chisquero) escena.add(chisquero.grupo);
+    actuar({
+      dura: chisquero ? 3.8 : 2.3, centro: mecha, ojo: asomarse(mecha, 1.05, 0.4),
+      paso(t) {
+        camara.updateMatrixWorld();
+        const derecha = new Vector3(1, 0, 0).applyQuaternion(camara.quaternion);
+        if (!chisquero) {
+          const cerca = suavizar((t - 0.15) / 0.75) * suavizar((2.2 - t) / 0.6);
+          manoJugador!.mover(mecha.clone().addScaledVector(derecha, 0.07), cerca, false, { agarre: 0.75, volteo: 1.1 });
+          return;
+        }
+        // Sale del bolsillo en la mano, sube hasta la mecha y vuelve a guardarse.
+        const llega = suavizar((t - 0.25) / 0.95) * suavizar((3.55 - t) / 0.85);
+        const bolsillo = camara.localToWorld(new Vector3(0.42, -0.72, -0.45));
+        const junto = mecha.clone().addScaledVector(derecha, 0.05);
+        junto.y -= 0.12;
+        const sitio = bolsillo.lerp(junto, llega);
+        sitio.y += Math.sin(Math.PI * llega) * 0.08;
+        chisquero.grupo.position.copy(sitio);
+        chisquero.grupo.quaternion.copy(camara.quaternion).multiply(inclinado(0, 0, 0.35 + (1 - llega) * 0.9));
+        chisquero.grupo.updateMatrixWorld(true);
+        // El pulgar raspa la piedra y entonces sale la llama.
+        const raspa = suavizar((t - 1.3) / 0.15) * suavizar((1.65 - t) / 0.15);
+        chisquero.llama.visible = t > 1.55 && t < 2.6;
+        chisquero.llama.scale.setScalar(1 + Math.sin(t * 40) * 0.1);
+        const yema = chisquero.grupo.localToWorld(new Vector3(0.022 - raspa * 0.025, 0.098 - raspa * 0.022, 0.006));
+        const cerca = suavizar(t / 0.3) * suavizar((3.75 - t) / 0.3);
+        manoJugador!.mover(sitio.clone().addScaledVector(derecha, 0.062).setY(sitio.y - 0.025), cerca, false, { agarre: 0.85, volteo: 1.35, yema });
+      },
+      fin() {
+        if (!chisquero) return;
+        escena.remove(chisquero.grupo);
+        liberar(chisquero.grupo);
+      },
+    });
+  }
+
+  /** La mano recoge el billete del suelo, lo enseña y se lo guarda. */
+  function recogerBillete(billete: Object3D) {
+    escena.attach(billete);
+    const [desde, giro] = [billete.position.clone(), billete.quaternion.clone()];
+    actuar({
+      dura: 3.6, centro: desde.clone(), ojo: asomarse(desde, 0.75, 1.35, new Vector3(-1, 0, 0)),
+      paso(t) {
+        camara.updateMatrixWorld();
+        const sube = suavizar((t - 1) / 0.9), guarda = suavizar((t - 2.6) / 0.7);
+        const vista_ = camara.localToWorld(new Vector3(0.02, -0.08, -0.55));
+        const bolsillo = camara.localToWorld(new Vector3(0.45, -0.75, -0.4));
+        billete.position.lerpVectors(desde, vista_, sube).lerp(bolsillo, guarda);
+        billete.quaternion.slerpQuaternions(giro, camara.quaternion, sube);
+        billete.updateMatrixWorld(true);
+        const cerca = suavizar((t - 0.2) / 0.7) * suavizar((3.5 - t) / 0.4);
+        manoJugador!.mover(billete.localToWorld(new Vector3(0.14, -0.04, 0)), cerca, false, { agarre: t < 0.9 ? 0.15 : 0.7, volteo: 0.8 });
+      },
+      fin() {
+        // Ya es tuyo: no vuelve hasta que entres otra vez.
+        billete.visible = false;
       },
     });
   }
@@ -919,7 +1064,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       dura: 3.4, centro: sitio, ojo: asomarse(sitio, 1.35, -0.1),
       paso(t) {
         // La mano va y vuelve; a mitad de camino cambia de manos la punta.
-        const palma = manoJugador!.mover(sitio, suavizar((t - 0.3) / 1.2) * suavizar((3.3 - t) / 1.2), false);
+        const palma = manoJugador!.mover(sitio, suavizar((t - 0.3) / 1.2) * suavizar((3.3 - t) / 1.2), false, { agarre: 0.62 });
         const llego = t > 1.7;
         enMano.visible = poniendo ? t > 0.4 && !llego : llego;
         enMano.position.copy(palma).y += 0.02;
@@ -944,7 +1089,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     actuar({
       dura: 3.6, centro: boca, ojo: new Vector3(3, 1.85, -0.55),
       paso(t) {
-        const palma = manoJugador!.mover(new Vector3(3, 0.85, -1.55), suavizar((t - 0.2) / 1.1) * suavizar((3.4 - t) / 1.1), false);
+        const palma = manoJugador!.mover(new Vector3(3, 0.85, -1.55), suavizar((t - 0.2) / 1.1) * suavizar((3.4 - t) / 1.1), false, { agarre: t < 1.8 ? 0.85 : 0.2 });
         if (t < 1.7) tronco.position.copy(palma).y += 0.05;
         else {
           const k = Math.min(1, (t - 1.7) / 0.35);
@@ -1000,8 +1145,8 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         herramienta.position.copy(punta_).addScaledVector(salida, 0.015 + toque * 0.02);
         herramienta.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), salida);
         const cerca = suavizar((t - 0.3) / 0.8) * suavizar((10.7 - t) / 0.8);
-        manoJugador!.mover(herramienta.position.clone().addScaledVector(salida, 0.29), cerca, false);
-        manoIzquierda!.mover(taco.localToWorld(new Vector3(-0.2, -0.17, 0)), cerca, false);
+        manoJugador!.mover(herramienta.position.clone().addScaledVector(salida, 0.29), cerca, false, { agarre: 0.95, volteo: 0.9 });
+        manoIzquierda!.mover(taco.localToWorld(new Vector3(-0.2, -0.17, 0)), cerca, false, { agarre: 0.6, volteo: 0.8 });
       },
       fin() {
         escena.remove(herramienta);
@@ -1041,8 +1186,8 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         const cerca = suavizar((t - 0.2) / 0.8) * suavizar((3.7 - t) / 0.7);
         const lado = new Vector3(1, 0, 0).applyQuaternion(camara.quaternion);
         const bajo = sitio.clone().setY(sitio.y - 0.02);
-        manoJugador!.mover(bajo.clone().addScaledVector(lado, 0.17), cerca, false);
-        manoIzquierda!.mover(bajo.addScaledVector(lado, -0.17), cerca, false);
+        manoJugador!.mover(bajo.clone().addScaledVector(lado, 0.17), cerca, false, { agarre: 0.7, volteo: 1.1 });
+        manoIzquierda!.mover(bajo.addScaledVector(lado, -0.17), cerca, false, { agarre: 0.7, volteo: 1.1 });
       },
       fin() {
         escena.remove(enMano);
@@ -1138,11 +1283,26 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         tomo.grupo.translateX(corrimiento * fuera);
         tomo.grupo.rotateX(-0.12 * fuera);
         tomo.grupo.scale.setScalar(1 + (talla - 1) * fuera);
+        // Se mueve un poco con la respiración: lo sostienen unas manos.
+        tomo.grupo.position.y += Math.sin(t * 1.6) * 0.006 * fuera;
         tomo.abrir(abierto);
         tomo.grupo.updateMatrixWorld();
         const cerca = suavizar((t - 0.2) / 0.7) * suavizar((7.3 - t) / 0.6);
-        manoJugador!.mover(tomo.grupo.localToWorld(new Vector3(0.21 * abierto + 0.05, -0.235, -0.04)), cerca, false);
-        manoIzquierda!.mover(tomo.grupo.localToWorld(new Vector3(-0.21 * abierto - 0.05, -0.235, -0.04)), cerca, false);
+        // Cada mano coge una esquina de abajo: los dedos por detrás de la tapa
+        // y el pulgar por delante, sobre el margen. Al pasar la hoja, el pulgar
+        // de ese lado la acompaña.
+        const pasa = mia.giro ? Math.sin(Math.PI * k) : 0;
+        const adelante = mia.giro ? mia.giro.hacia > mia.giro.desde : true;
+        for (const [mano, lado] of [[manoJugador!, 1], [manoIzquierda!, -1]] as const) {
+          const empuja = lado === (adelante ? 1 : -1) ? pasa : 0;
+          const esquina = 0.2 * abierto + 0.02;
+          const dorso = tomo.grupo.localToWorld(new Vector3(lado * esquina, -0.208, -0.025));
+          const yema = tomo.grupo.localToWorld(new Vector3(lado * (esquina - 0.045 - empuja * 0.09), -0.128 + empuja * 0.03, 0.032 + empuja * 0.07));
+          // Dedos hacia arriba y algo hacia dentro, con la palma contra la tapa.
+          const giro = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(-1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, -1, 0)));
+          giro.premultiply(inclinado(0, 0, lado * 0.45)).premultiply(tomo.grupo.quaternion);
+          mano.mover(dorso, cerca, false, { agarre: 0.04, giro, yema });
+        }
       },
       fin() {
         if (lectura === mia) lectura = null;
@@ -1244,8 +1404,8 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         const cerca = suavizar((t - 3.4) / 0.8) * suavizar((7.4 - t) / 0.8);
         const medio = obsequio.grupo.position.clone().setY(obsequio.grupo.position.y + 0.14);
         const lado = new Vector3(1, 0, 0).applyQuaternion(camara.quaternion).multiplyScalar(0.27);
-        manoJugador!.mover(medio.clone().add(lado), cerca, false);
-        manoIzquierda!.mover(medio.sub(lado), cerca, false);
+        manoJugador!.mover(medio.clone().add(lado), cerca, false, { agarre: 0.5, volteo: 1.3 });
+        manoIzquierda!.mover(medio.sub(lado), cerca, false, { agarre: 0.5, volteo: 1.3 });
       },
       fin() {
         escena.remove(obsequio.grupo);
@@ -1291,10 +1451,13 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         if (antes > 0) datos.llenar((antes - suavizar((t - 3.9) / 1.3)) / 4);
         taza.updateMatrixWorld(true);
         const cerca = suavizar((t - 0.6) / 0.8) * suavizar((7.3 - t) / 0.8);
-        const lado = new Vector3(datos.radio + 0.05, datos.alto * 0.45, 0);
-        manoJugador!.mover(taza.localToWorld(lado.clone()), cerca, false);
-        // La izquierda abraza la taza cuando ya está en alto.
-        manoIzquierda!.mover(taza.localToWorld(lado.setX(-datos.radio - 0.02)), cerca * suavizar((t - 1.7) / 0.6) * suavizar((6.1 - t) / 0.5), false);
+        // Las palmas van siempre por fuera: la derecha coge el asa y la
+        // izquierda abraza el otro costado cuando la taza ya está en alto.
+        const panza = taza.localToWorld(new Vector3(0, datos.alto * 0.35, 0));
+        const derecha = new Vector3(1, 0, 0).applyQuaternion(camara.quaternion);
+        const abraza = cerca * suavizar((t - 1.7) / 0.6) * suavizar((6.1 - t) / 0.5);
+        manoJugador!.mover(panza.clone().addScaledVector(derecha, datos.radio + 0.072), cerca, false, { volteo: 1.4, agarre: 0.72 });
+        manoIzquierda!.mover(panza.addScaledVector(derecha, -(datos.radio + 0.024)), abraza, false, { volteo: 1.4, agarre: 0.5 });
       },
       fin() {
         casa.add(taza);
@@ -1332,10 +1495,11 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     original.children[0]?.getWorldQuaternion(caja.grupo.quaternion);
     let abierto = false;
     actuar({
-      dura: 5, centro: centro.clone().setY(centro.y + 0.18), ojo,
+      dura: 5.2, centro: centro.clone().setY(centro.y + 0.18), ojo,
       paso(t) {
         const tapa = suavizar((t - 1.1) / 1);
-        caja.abrir(tapa, suavizar((t - 1.9) / 1.3));
+        const sube = suavizar((t - 1.9) / 1.3);
+        caja.abrir(tapa, sube);
         if (!abierto && t > 1.6) {
           abierto = true;
           const fiesta = confeti(centro.clone().setY(centro.y + 0.05));
@@ -1345,9 +1509,22 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
           alAbrirRegalo?.();
         }
         caja.grupo.updateMatrixWorld(true);
-        const cerca = suavizar((t - 0.2) / 0.8) * suavizar((3.4 - t) / 0.8);
-        manoJugador!.mover(caja.tapa.localToWorld(new Vector3(caja.ancho / 2 + 0.03, 0, 0)), cerca, false);
-        manoIzquierda!.mover(caja.tapa.localToWorld(new Vector3(-caja.ancho / 2 - 0.03, 0, 0)), cerca, false);
+        const derecha = new Vector3(1, 0, 0).applyQuaternion(camara.quaternion).setY(0).normalize();
+        const cerca = suavizar((t - 0.2) / 0.8) * suavizar(((caja.bolsa ? 4.3 : 3.4) - t) / 0.8);
+        const costado = caja.ancho * 0.55;
+        if (caja.bolsa) {
+          // La izquierda sujeta la bolsa; la derecha entra por la boca, agarra
+          // lo que hay dentro y lo saca.
+          manoIzquierda!.mover(caja.grupo.localToWorld(new Vector3(0, caja.alto * 0.6, 0)).addScaledVector(derecha, -costado), cerca, false, { volteo: 1.3, agarre: 0.65 });
+          const mete = suavizar((t - 1) / 0.8);
+          const dentro = donde.clone().setY(donde.y + caja.alto + 0.16 - mete * 0.3);
+          const agarrado = caja.agarre().addScaledVector(derecha, 0.03);
+          manoJugador!.mover(dentro.lerp(agarrado, suavizar((t - 1.8) / 0.3)), cerca, false, { picado: 1.15, volteo: 0.5, agarre: t < 1.65 ? 0.1 : 0.85 });
+        } else {
+          const borde = caja.tapa.localToWorld(new Vector3(0, 0.03, 0));
+          manoJugador!.mover(borde.clone().addScaledVector(derecha, costado), cerca, false, { volteo: 1.25, agarre: 0.68 });
+          manoIzquierda!.mover(borde.addScaledVector(derecha, -costado), cerca, false, { volteo: 1.25, agarre: 0.68 });
+        }
       },
       fin() {
         escena.remove(caja.grupo);
@@ -1461,7 +1638,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
   const ramaDe = (id: string) => objetos.get(id)?.colocacion?.anclaje.id;
 
-  return { actualizar, localizar, tocar, usar, sentarse, abrirRegalo, despedirSanta, ponerFrases, leyendo, pasarHoja, tocarLibro, textoALaVista, cerrarLibro, conVisita, conTalla, conRegalo, encenderTele, capturar, destruir, girar, acercar, lado, ramaDe, info: () => render.info };
+  return { actualizar, localizar, tocar, usar, sentarse, abrirRegalo, despedirSanta, ponerFrases, leyendo, pasarHoja, tocarLibro, textoALaVista, cerrarLibro, conVisita, conTalla, conRegalo, encenderTele, capturar, destruir, girar, acercar, restablecer, lado, ramaDe, info: () => render.info };
 }
 
 export type Motor = ReturnType<typeof crearMotor>;

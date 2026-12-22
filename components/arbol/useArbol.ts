@@ -20,6 +20,8 @@ export function useArbol() {
   const [estado, setEstado] = useState<Estado>(estadoVacio);
   const [conexion, setConexion] = useState<Conexion>("cargando");
   const [pasos, setPasos] = useState<Operacion[][]>([]);
+  /** Lo deshecho, por si se quiere rehacer. */
+  const [futuros, setFuturos] = useState<Operacion[][]>([]);
   const actual = useRef(estado);
   const pendientes = useRef<Operacion[]>([]);
   const enviando = useRef(false);
@@ -95,6 +97,7 @@ export function useArbol() {
       if (!ops.length) return;
       const inversas = invertir(actual.current, ops);
       setPasos((p) => [...p.slice(1 - MAX_DESHACER), inversas]);
+      setFuturos([]);
       enviar(ops);
     },
     [enviar],
@@ -111,12 +114,17 @@ export function useArbol() {
     [enviar, programar],
   );
 
-  const deshacer = () => {
-    const paso = pasos.at(-1);
+  /** Aplica el último paso de una pila y deja su inverso en la otra. */
+  const mover = (de: Operacion[][], quitar: typeof setPasos, poner: typeof setPasos) => {
+    const paso = de.at(-1);
     if (!paso) return;
-    setPasos(pasos.slice(0, -1));
+    const inverso = invertir(actual.current, paso);
+    quitar(de.slice(0, -1));
+    poner((p) => [...p.slice(1 - MAX_DESHACER), inverso]);
     enviar(paso);
   };
+  const deshacer = () => mover(pasos, setPasos, setFuturos);
+  const rehacer = () => mover(futuros, setFuturos, setPasos);
 
   useEffect(() => {
     void sincronizar();
@@ -145,5 +153,5 @@ export function useArbol() {
     };
   }, [sincronizar]);
 
-  return { estado, conexion, emitir, desfase, cambiar, deshacer, puedeDeshacer: pasos.length > 0, sincronizar };
+  return { estado, conexion, emitir, desfase, cambiar, deshacer, rehacer, puedeDeshacer: pasos.length > 0, puedeRehacer: futuros.length > 0, sincronizar };
 }

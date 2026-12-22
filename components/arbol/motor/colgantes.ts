@@ -71,6 +71,9 @@ function montar(figura: Group, colocacion: Colocacion, giro: number): Group {
   return grupo;
 }
 
+/** Lo más que un regalo se separa del tronco: la pared del fondo empieza poco después. */
+const RADIO_REGALOS = 2.22;
+
 export function pieza(dato: Pieza, config: Config, colocacion?: Colocacion): Objeto {
   let grupo: Group;
   if (!esFoto(dato) && enSuelo(dato.tipo)) {
@@ -83,6 +86,10 @@ export function pieza(dato: Pieza, config: Config, colocacion?: Colocacion): Obj
     const libre = borde * 0.82 + Math.max(tamano.x, tamano.z) / 2;
     const fondo = Math.abs(x) < libre ? Math.sqrt(libre * libre - x * x) : 0;
     regalo.position.set(x, base > 1 && Math.hypot(x, fondo) < 1.2 ? 0.8 : 0.008, Math.max(fondo, 1 + (dato.y - 560) / 100));
+    // Al girar el árbol pasan por detrás: no pueden llegar a la pared del fondo.
+    const lejos = Math.hypot(regalo.position.x, regalo.position.z);
+    const tope = RADIO_REGALOS - Math.hypot(tamano.x, tamano.z) / 2;
+    if (lejos > tope) regalo.position.multiply(new Vector3(tope / lejos, 1, tope / lejos));
     regalo.rotation.y = radianes(dato.giro ?? 0);
     grupo = new Group().add(regalo);
     grupo.rotation.y = radianes(dato.a ?? 0);

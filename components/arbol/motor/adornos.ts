@@ -66,19 +66,6 @@ export function cuadro(motivo: "paisaje" | "casita" | "corazon", w = 0.55, h = 0
   return grupo;
 }
 
-export function reloj(): Group {
-  return new Group().add(voxel(0.018, [
-    { f: tubo([[0, 0, 0], [0, 0, 0.07]], 0.33), c: "#5b3a26", m: "satinado" },
-    { f: toro([0, 0, 0.08], 0.29, 0.03), c: "#c6a15b", m: "metal" },
-    bloque([0, 0, 0.07], [0.19, 0.19, 0.012], "#f2ead8"),
-    ...Array.from({ length: 12 }, (_, i) =>
-      bloque([Math.sin((i * Math.PI) / 6) * 0.22, Math.cos((i * Math.PI) / 6) * 0.22, 0.09], [0.014, 0.014, 0.01], "#2b2026")),
-    { f: capsula([0, 0, 0.1], [-0.02, 0.17, 0.1], 0.012), c: "#161b26" },
-    { f: capsula([0, 0, 0.11], [0.11, 0.06, 0.11], 0.016), c: "#161b26" },
-    { f: esfera([0, 0, 0.12], 0.028), c: "#c6a15b", m: "metal" },
-  ]));
-}
-
 /** Guirnalda de pino con bolas y lazos, para colgar sobre una ventana. */
 export function festonVentana(ancho = 1.9): Group {
   const punto = (t: number): Vec3 => [t * ancho - ancho / 2, -(Math.sin(t * Math.PI * 2) ** 2) * 0.16, 0.06];

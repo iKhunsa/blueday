@@ -8,7 +8,7 @@ import { crearCaminante, crearMotor, girarVista, levantarse, saltar, type Motor 
 import {
   aterrizaje, casetera, chimenea, estaCallado, golpecito, interruptorClic, paso, porDistancia, ronroneo, salto,
   sentarse, silenciar, sorbo,
-  brillo, brisa, cascabeles, toctoc, rechinar, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
+  brillo, brisa, cascabeles, toctoc, cerilla, soplo, abrirPuerta, cerrarPuerta, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
 } from "@/lib/arbol/sonido";
 import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS, type Animacion } from "@/lib/arbol/animacion";
 import CuadroFoto from "./CuadroFoto";
@@ -68,6 +68,18 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   const [tercera, setTercera] = useState(false);
   const [sonido, setSonido] = useState(() => !estaCallado());
   const quieto = useRef(false);
+  /** Tab deja la vista limpia, sin botones. */
+  const [limpio, setLimpio] = useState(false);
+  /** Las teclas apretadas, para hundir su botón en pantalla. */
+  const [pulsadas, setPulsadas] = useState<ReadonlySet<Paso | "salto">>(new Set());
+  const marcar = (cual: Paso | "salto", si: boolean) =>
+    setPulsadas((antes) => {
+      if (antes.has(cual) === si) return antes;
+      const ahora = new Set(antes);
+      if (si) ahora.add(cual);
+      else ahora.delete(cual);
+      return ahora;
+    });
   const puesta = estado.cine?.puesta ?? null;
   const arrastre = useRef<{ x: number; y: number; recorrido: number } | null>(null);
   const foto = estado.fotos.find((f) => f.id === fotoAbierta);
@@ -116,11 +128,19 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   const detenido = pausado || radio || noel || regalo !== null || cuadro !== null || fotoAbierta !== null;
   useEffect(() => {
     quieto.current = detenido;
-    if (detenido) caminante.pasos.clear();
+    if (!detenido) return;
+    caminante.pasos.clear();
+    setPulsadas(new Set());
   }, [detenido, caminante]);
 
   useEffect(() => {
-    caminante.alSonar = (que) => (que === "paso" ? paso() : aterrizaje());
+    caminante.alSonar = (que) => {
+      if (que === "paso") return paso();
+      if (que === "cerrada") return setAviso("Abre la ventana para saltar");
+      aterrizaje();
+      if (que === "salio") setAviso("¡Te escapaste a la nieve! Salta junto a la ventana para volver");
+      if (que === "entro") setAviso("Otra vez en casa");
+    };
   }, [caminante]);
 
   // El botón calla todo lo del juego: fuego, pisadas, efectos, gato y radio.
@@ -221,10 +241,23 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       const hacia = TECLAS[e.key.toLowerCase()];
       if (e.target instanceof HTMLInputElement) return;
       // Soltar siempre cuenta; pulsar, solo si no hay un panel delante.
-      if (!activo) return void (hacia && caminante.pasos.delete(hacia));
+      if (!activo) {
+        if (e.key === " ") marcar("salto", false);
+        if (hacia) {
+          caminante.pasos.delete(hacia);
+          marcar(hacia, false);
+        }
+        return;
+      }
       if (quieto.current) return;
+      if (e.key === "Tab") {
+        e.preventDefault();
+        if (!e.repeat) setLimpio((antes) => !antes);
+        return;
+      }
       if (e.key === " ") {
         e.preventDefault();
+        marcar("salto", true);
         if (!e.repeat) brincar();
         return;
       }
@@ -232,8 +265,12 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       e.preventDefault();
       setSentado(false);
       caminante.pasos.add(hacia);
+      marcar(hacia, true);
     };
-    const soltar = () => caminante.pasos.clear();
+    const soltar = () => {
+      caminante.pasos.clear();
+      setPulsadas(new Set());
+    };
     const bajar = alTeclear(true);
     const subir = alTeclear(false);
     // Con el puntero capturado (opcional en escritorio) se mira sin arrastrar.
@@ -299,6 +336,8 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         if (hecho === "abrir" || hecho === "cerrar") setAviso(hecho === "abrir" ? "Que respire la casa" : "Ventana cerrada");
         if (cambio) {
           if (hecho === "abrir" || hecho === "cerrar") madera();
+          else if (hecho === "prender") cerilla();
+          else if (hecho === "apagar") soplo();
           else interruptorClic();
           alConfigurar(cambio);
         }
@@ -309,15 +348,16 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         }
         if (hecho === "puerta") {
           toctoc();
-          window.setTimeout(rechinar, 900);
+          window.setTimeout(abrirPuerta, 900);
           window.setTimeout(() => {
             cascabeles();
             setAviso("«¡Feliz Navidad! Les traje una cosita.»");
           }, 3200);
           window.setTimeout(() => setAviso("El regalo ya está bajo el árbol"), 7000);
-          window.setTimeout(rechinar, 8500);
+          window.setTimeout(cerrarPuerta, 8500);
         }
         if (hecho === "estrella") brillo();
+        if (hecho === "billete") window.setTimeout(pagina, 1000);
         if (hecho === "libro") {
           madera();
           window.setTimeout(pagina, 1700);
@@ -375,7 +415,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         cerrarLibro();
       }}
       // Cerrar la radio o una foto de dentro no debe sacarte del recorrido.
-      onClose={(e) => e.target === e.currentTarget && alSalir()} aria-label="Recorrer el lugar"
+      onClose={(e) => e.target === e.currentTarget && alSalir()} aria-label="Recorrer el lugar" data-limpio={limpio}
       className="m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-black p-0 text-[var(--texto)] outline-none">
       <canvas ref={lienzo} className="block h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
         onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={alSoltar} />
@@ -416,7 +456,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
           </div>
         </details>
         <button onClick={() => setSonido(!sonido)} aria-pressed={sonido} className="boton-arbol">{sonido ? "🔊" : "🔇"} Sonido del juego</button>
-        <button onClick={brincar} className="boton-arbol">⤒ Saltar</button>
+        <button onClick={brincar} className="boton-arbol" data-pulsado={pulsadas.has("salto")}>⤒ Saltar</button>
         <button className="boton-arbol" aria-pressed={tercera}
           onClick={() => {
             caminante.tercera = !tercera;
@@ -431,7 +471,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       <details className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] max-w-56 text-right text-xs">
         <summary className="boton-arbol list-none">Controles</summary>
         <div className="mt-2 flex flex-col gap-2 rounded-2xl border border-white/15 bg-[#040d24]/90 p-3 text-left">
-          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; salta con la barra espaciadora. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, los libros, las ventanas, la puerta, la copa del árbol o el interruptor. Y mira las medias de la chimenea.</p>
+          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; salta con la barra espaciadora; Tab oculta los botones. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, los libros, las ventanas, la puerta, la copa del árbol o el interruptor, las velas. Y mira las medias de la chimenea.</p>
           <label className="flex flex-col gap-1">
             Sensibilidad
             <input type="range" min="0.4" max="2" step="0.1" value={ajustes.sensibilidad}
@@ -453,7 +493,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
 
       <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-4 grid grid-cols-3 gap-2">
         {BOTONES.map(([paso, signo, nombre, sitio]) => (
-          <button key={paso} aria-label={nombre} className={`boton-arbol h-14 w-14 select-none touch-none ${sitio}`}
+          <button key={paso} aria-label={nombre} data-pulsado={pulsadas.has(paso)} className={`boton-arbol h-14 w-14 select-none touch-none ${sitio}`}
             onPointerDown={() => caminante.pasos.add(paso)}
             onPointerUp={() => caminante.pasos.delete(paso)}
             onPointerLeave={() => caminante.pasos.delete(paso)}

@@ -104,22 +104,25 @@ function ruidoSeco(corte: number, duracion: number, volumen: number, inicio = 0,
 }
 
 const entre = (a: number, b: number) => a + Math.random() * (b - a);
-let ultimoPaso = 0;
+let pie = 0;
 
-/** Pisada sobre madera: una de seis grabaciones, nunca dos veces la misma seguida. */
+/** Pisada en calcetines sobre madera: talón sordo y suela que roza, sin notas. */
 export function paso() {
-  ultimoPaso = (ultimoPaso + 1 + Math.floor(Math.random() * 5)) % 6;
-  grabacion(`paso${ultimoPaso + 1}`, entre(0.128, 0.192), 0, entre(0.93, 1.07));
+  pie = 1 - pie;
+  const fuerza = entre(0.7, 1.1);
+  ruidoSeco(entre(170, 260) + pie * 30, entre(0.1, 0.15), 0.07 * fuerza);
+  ruidoSeco(entre(700, 1300), entre(0.07, 0.12), 0.01 * fuerza, entre(0.035, 0.07), "bandpass");
 }
 
-export const salto = () => void grabacion("cloth3", 0.18, 0, 1.1);
+// Saltar y caer suenan al mismo volumen que caminar.
+export const salto = () => ruidoSeco(800, 0.12, 0.03, 0, "bandpass");
 export const aterrizaje = () => {
-  grabacion("paso2", 0.5, 0, 0.75);
-  grabacion("paso5", 0.3, 0.06, 0.8);
+  ruidoSeco(190, 0.2, 0.07);
+  ruidoSeco(900, 0.1, 0.01, 0.02, "bandpass");
 };
 
 /** Sentarse: un cojín mullido que se hunde. */
-export const sentarse = () => void grabacion("sofa", 0.55);
+export const sentarse = () => void grabacion("sofa", 0.275);
 export const interruptorClic = () => ruidoSeco(3200, 0.04, 0.14);
 
 /** El casete entra: deslizamiento y dos golpes del mecanismo. */
@@ -144,58 +147,31 @@ export function brillo() {
   [0, 4, 7, 12].forEach((s, i) => nota(988 * 2 ** (s / 12), i * 0.08, 0.3, 0.06));
 }
 
-// Estribillo de "Jingle Bells" (dominio público): [semitonos sobre do, tiempos].
-const ESTRIBILLO: [number, number][] = [
-  [4, 1], [4, 1], [4, 2], [4, 1], [4, 1], [4, 2], [4, 1], [7, 1], [0, 1.5], [2, 0.5], [4, 4],
-  [5, 1], [5, 1], [5, 1.5], [5, 0.5], [5, 1], [4, 1], [4, 1], [4, 0.5], [4, 0.5],
-  [4, 1], [2, 1], [2, 1], [4, 1], [2, 2], [7, 2],
-  [4, 1], [4, 1], [4, 2], [4, 1], [4, 1], [4, 2], [4, 1], [7, 1], [0, 1.5], [2, 0.5], [4, 4],
-  [5, 1], [5, 1], [5, 1.5], [5, 0.5], [5, 1], [4, 1], [4, 1], [4, 0.5], [4, 0.5],
-  [7, 1], [7, 1], [5, 1], [2, 1], [0, 4],
-];
-const TIEMPO = 0.22;
-
-/** Toca la melodía en bucle; devuelve cómo detenerla. */
+/** La música del editor, en bucle; devuelve cómo detenerla. */
 export function melodia(): () => void {
-  let sonando: OscillatorNode[] = [];
-  let repetir = 0;
-  const tocar = () => {
-    let t = 0.05;
-    sonando = ESTRIBILLO.map(([semitono, tiempos]) => {
-      const oscilador = nota(523.25 * 2 ** (semitono / 12), t, tiempos * TIEMPO * 1.4, 0.04, "triangle");
-      t += tiempos * TIEMPO;
-      return oscilador;
-    });
-    repetir = window.setTimeout(tocar, (t + 2) * 1000);
-  };
-  tocar();
+  const a = new Audio("/musica/noche-de-paz.mp3");
+  a.loop = true;
+  a.volume = 0.45;
+  a.muted = callado;
+  grabaciones.add(a);
+  void a.play().catch(() => {});
   return () => {
-    window.clearTimeout(repetir);
-    sonando.forEach((o) => o.stop());
+    a.pause();
+    grabaciones.delete(a);
   };
 }
 
 // ---- sorpresas ----
 
-/** "¡Jo, jo, jo!": tres sílabas graves que bajan. */
-export function jojojo() {
-  [0, 0.42, 0.84].forEach((t, i) => {
-    nota(165 - i * 12, t, 0.3, 0.09, "sawtooth");
-    nota(330 - i * 24, t, 0.22, 0.035, "triangle");
-    ruidoSeco(900, 0.09, 0.05, t, "bandpass");
-  });
-}
+/** "¡Jo, jo, jo!", grabado. */
+export const jojojo = () => void grabacion("jojojo", 0.9);
 
-export function cascabeles() {
-  for (let i = 0; i < 14; i++) nota(1600 + Math.random() * 900, i * 0.09, 0.14, 0.022);
-}
+export const cascabeles = () => void grabacion("cascabeles", 0.5);
 
-/** El leño cae al fuego: golpe de madera, crujido y chisporroteo grabado. */
+/** El leño cae al fuego: golpe sordo y la madera estallando en las llamas. */
 export function lena() {
   grabacion("dropLeather", 0.4, 0, 0.7);
-  grabacion("creak2", 0.22, 0.25, 0.75);
-  grabacion("lena", 0.9, 0.35);
-  grabacion("lena", 0.45, 3.2, 0.92);
+  grabacion("estallidos", 1, 0.3);
 }
 
 export function estallido() {
@@ -273,12 +249,17 @@ export function brisa() {
 
 /** Tres golpes de nudillos en la puerta. */
 export const toctoc = () => [0, 0.22, 0.44].forEach((t) => {
-  ruidoSeco(520, 0.09, 0.4, t);
-  nota(140, t, 0.08, 0.08, "triangle");
+  ruidoSeco(520, 0.09, 0.2, t);
+  nota(140, t, 0.08, 0.04, "triangle");
 });
 
-/** La puerta girando sobre sus bisagras. */
-export function rechinar() {
-  grabacion("creak1", 0.5, 0, 0.85);
-  grabacion("creak2", 0.35, 0.55, 0.9);
-}
+export const abrirPuerta = () => void grabacion("puerta-abre", 0.3);
+export const cerrarPuerta = () => void grabacion("puerta-cierra", 0.3);
+
+/** El raspado de una cerilla y la llama que prende. */
+export const cerilla = () => {
+  ruidoSeco(4200, 0.16, 0.08, 0, "bandpass");
+  ruidoSeco(1100, 0.35, 0.05, 0.14, "bandpass");
+};
+/** Un soplido corto. */
+export const soplo = () => ruidoSeco(700, 0.25, 0.07, 0, "bandpass");

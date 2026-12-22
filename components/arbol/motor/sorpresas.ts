@@ -17,10 +17,14 @@ const PIEL = "#f0c3a0";
 
 /** Gorro navideño; el origen está en el borde de piel. */
 export function gorro(): Group {
-  return new Group().add(voxel(0.018, [
-    { f: toro([0, 0.03, 0], 0.17, 0.05, "y"), c: grano("#f7f3ea", "#dfd8ca"), m: "tela" },
-    { f: tubo([[0, 0.05, 0], [0.02, 0.24, 0], [0.13, 0.33, 0], [0.24, 0.27, 0]], (t) => 0.165 * (1 - t) + 0.035), c: "#b3232b", m: "tela" },
-    bola([0.27, 0.23, 0], 0.065, grano("#f7f3ea", "#dfd8ca")),
+  // Un cono de tela: hueco y con la boca plana, para que quepa una cabeza.
+  const tela = tubo([[0, 0.02, 0], [0.02, 0.23, 0], [0.13, 0.33, 0], [0.25, 0.26, 0]], (t) => 0.175 * (1 - t) ** 1.15 + 0.03);
+  const interior = tubo([[0, -0.05, 0], [0.015, 0.2, 0]], (t) => 0.152 * (1 - t) + 0.035);
+  const debajo = caja([0, -0.3, 0], [0.5, 0.31, 0.5]);
+  return new Group().add(voxel(0.012, [
+    { f: toro([0, 0.035, 0], 0.172, 0.036, "y"), c: grano("#f7f3ea", "#dfd8ca"), m: "tela" },
+    { f: restar(restar(tela, interior), debajo), c: (x, y, z) => (Math.hypot(x, z) < 0.158 && y < 0.2 ? "#6d141a" : "#b3232b"), m: "tela" },
+    bola([0.28, 0.22, 0], 0.062, grano("#f7f3ea", "#dfd8ca")),
   ]));
 }
 

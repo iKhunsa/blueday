@@ -4,7 +4,9 @@
 |---|---|---|
 | sonidos/ronroneo.mp3 | Whiskers' purr edit.ogg | Dominio público |
 | sonidos/chimenea.mp3 | Dry grass burning in open fireplace.ogg | Dominio público |
-| musica/jingle-bells.mp3 | JingleBells-Instrumental-.ogg | Dominio público |
+| musica/noche-de-paz.mp3 | Silent Night, Kevin MacLeod (incompetech.com) | CC BY 4.0 |
+| musica/hada-de-azucar.mp3 | Dance of the Sugar Plum Fairy, Kevin MacLeod | CC BY 4.0 |
+| musica/campanas-en-calma.mp3 | Jingle Bells Calm, Kevin MacLeod | CC BY 4.0 |
 | musica/cozy-fireplace.mp3 | Purrple Cat - Cozy Fireplace.ogg | CC BY 4.0 (Purrple Cat) |
 
 Convertidos a MP3. El resto de efectos se generan en el navegador.
@@ -13,6 +15,13 @@ Convertidos a MP3. El resto de efectos se generan en el navegador.
 
 | Archivo | Original | Autor |
 |---|---|---|
-| paso1–6, cloth1, cloth3, creak1–3, dropLeather | 50 RPG sound effects | Kenney |
-| lena.mp3 | Fire Crackling (fire-1) | AntumDeluge |
+| dropLeather, puerta-abre (doorOpen_1), puerta-cierra (doorClose_2) | 50 RPG sound effects | Kenney |
+| estallidos.mp3 | chasquidos recortados de Fireplace Sound loop (fire.wav) | ver ficha en OpenGameArt, «fireplace-sound-loop» (CC0) |
 | sofa.mp3 | mezcla de cloth1 y cloth3, ralentizados y filtrados | Kenney |
+
+## Freesound (CC0)
+
+| Archivo | Original |
+|---|---|
+| jojojo.mp3 | «santa - ho ho ho #1», freesound.org/s/110641 |
+| cascabeles.mp3 | «Sleigh_Bells», freesound.org/s/453202 |

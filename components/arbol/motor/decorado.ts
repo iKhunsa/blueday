@@ -1,9 +1,13 @@
 // La sala. `frente` es lo que queda detrás de la cámara del editor y
 // solo se ve al recorrer el lugar en primera persona.
-import { AdditiveBlending, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SpotLight, Vector3 } from "three";
+import {
+  AdditiveBlending, BoxGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Shape, ShapeGeometry, SpotLight, Vector3,
+} from "three";
 import type { Zona } from "@/lib/arbol/caminar";
 import { ruido } from "@/lib/arbol/voxel/rejilla";
-import { cascanueces, colgante, cuadro, festonVentana, lampara, perchero, planta, reloj } from "./adornos";
+import { halos } from "./brillos";
+import { billete, candelero } from "./tesoros";
+import { cascanueces, colgante, cuadro, festonVentana, lampara, perchero, planta } from "./adornos";
 import { exterior, porche } from "./exterior";
 import { gato } from "./gato";
 import { gatoNegro } from "./gatoNegro";
@@ -28,6 +32,11 @@ export type Escenario3D = {
   cascanueces?: (bailar: boolean) => void;
   /** Las lámparas del techo. */
   luzDeTecho: (encendida: boolean) => void;
+  /** Ventanas por las que se puede saltar, y el terreno al otro lado. */
+  saltos?: { z: number; bit: number }[];
+  afuera?: Zona;
+  /** Qué velas están apagadas, un bit cada una. */
+  velas?: (apagadas: number) => void;
   /** 0 cerrada, 1 abierta del todo. */
   puerta?: (cuanto: number) => void;
   /** El gorro que cuelga del perchero. */
@@ -147,6 +156,43 @@ function claroDeVentana(x: number, z: number, giro: number, color: string) {
   };
 }
 
+/** Lo que solo se ve saliendo: tejado nevado, hastiales y luces en el alero. */
+function tejado(): Group {
+  const largo = Z1 - Z0 + 0.9, medio = (Z0 + Z1) / 2;
+  const nieve = new MeshStandardMaterial({ color: "#a9b8d6", roughness: 0.9, emissive: "#141c2e" });
+  const madera = new MeshStandardMaterial({ color: "#47202a", roughness: 0.9, emissive: "#160c10", side: DoubleSide });
+  const vuelo = X + 0.6, alto = 3.2, faldon = Math.hypot(vuelo, alto);
+  const agua = (lado: 1 | -1) => {
+    const m = new Mesh(new BoxGeometry(faldon, 0.3, largo), nieve);
+    m.position.set((lado * vuelo) / 2, ALTO_SALA + 0.25 + alto / 2, medio);
+    m.rotation.z = -lado * Math.atan2(alto, vuelo);
+    return m;
+  };
+  const triangulo = new Shape().moveTo(-X, 0).lineTo(X, 0).lineTo(0, alto * (X / vuelo));
+  const hastiales = [Z0, Z1].map((z) => {
+    const m = new Mesh(new ShapeGeometry(triangulo), madera);
+    m.position.set(0, ALTO_SALA + 0.2, z);
+    return m;
+  });
+  const bombillas: Vector3[] = [], colores: Color[] = [];
+  const PALETA = ["#ff5a4a", "#ffc04a", "#5fd08a", "#5aa8ff"];
+  const tira = (desde: Vector3, hasta: Vector3) => {
+    const n = Math.round(desde.distanceTo(hasta) / 0.55);
+    for (let i = 0; i <= n; i++) {
+      bombillas.push(desde.clone().lerp(hasta, i / n));
+      colores.push(new Color(PALETA[bombillas.length % PALETA.length]));
+    }
+  };
+  const [y, x0, z0, z1] = [ALTO_SALA + 0.15, X + 0.35, Z0 - 0.35, Z1 + 0.35];
+  tira(new Vector3(-x0, y, z0), new Vector3(-x0, y, z1));
+  tira(new Vector3(x0, y, z0), new Vector3(x0, y, z1));
+  tira(new Vector3(-x0, y, z1), new Vector3(x0, y, z1));
+  tira(new Vector3(-x0, y, z0), new Vector3(x0, y, z0));
+  const grupo = new Group().add(agua(-1), agua(1), ...hastiales, halos(bombillas, colores, 0.34, 0.95));
+  grupo.traverse((o) => (o.raycast = () => {}));
+  return grupo;
+}
+
 function sala(): Escenario3D {
   const fuego = chimenea();
   const largo = Z1 - Z0, medio = (Z0 + Z1) / 2;
@@ -179,6 +225,18 @@ function sala(): Escenario3D {
   const soldado = cascanueces();
   const colgador = perchero();
   const taller = tocon();
+  // Las velas: tres en la repisa y una en cada mesita.
+  const repisa = candelero(0, [[-1.05, 2.55, 0.3, 0.24], [-0.86, 2.55, 0.3, 0.36]]);
+  const repisaDerecha = candelero(2, [[1.02, 2.55, 0.3, 0.24]]);
+  fuego.grupo.add(repisa.grupo, repisaDerecha.grupo);
+  const [mesaLado, mesaFrente] = [mesita(), mesita()];
+  const velaLado = candelero(3, [[0.34, 0.76, 0.2, 0.22]]), velaFrente = candelero(4, [[0.34, 0.76, 0.2, 0.22]]);
+  mesaLado.add(velaLado.grupo);
+  mesaFrente.add(velaFrente.grupo);
+  const candeleros = [repisa, repisaDerecha, velaLado, velaFrente];
+  const dinero = billete();
+  dinero.position.set(-5.3, 0.05, 10.25);
+  dinero.rotation.set(-Math.PI / 2, 0, 0.35);
   /** Cada cuadro con su nombre, para guardar qué foto lleva. */
   const nombrar = (g: Group, nombre: string) => {
     g.userData.cuadro = nombre;
@@ -213,7 +271,7 @@ function sala(): Escenario3D {
     en(fuego.grupo, 3, 0, Z0 + 0.28),
     en(estante, X - 0.55, 0, 2.2, -Math.PI / 2),
     asiento(en(sofa("#285a43", "#1d4231", ["#c6a15b", "#8a171d"]), -5.55, 0, 3.9, Math.PI / 2), -5.35, 4.65, -Math.PI / 2),
-    en(mesita(), -5.4, 0, 0.3, 0.5),
+    en(mesaLado, -5.4, 0, 0.3, 0.5),
     en(alfombra(4.6, 3.2), -4.1, 0.01, 4.2),
     // El gato, en el cojín del sofá.
     en(michi.grupo, -5.45, 0.95, 3.5, Math.PI / 2),
@@ -228,7 +286,6 @@ function sala(): Escenario3D {
     en(nombrar(cuadro("corazon"), "c1"), 3, 4.75, Z0 + 0.16),
     en(nombrar(cuadro("paisaje", 0.75, 0.55), "c2"), -5.3, 4.05, Z0 + 0.16),
     en(nombrar(cuadro("casita", 0.4, 0.5), "c3"), 5.75, 2.75, Z0 + 0.16),
-    en(reloj(), 5.6, 4.45, Z0 + 0.14),
     en(festonVentana(), VENTANA_FONDO, 4.98, Z0 + 0.36),
     ...VENTANAS_LADO.map((z) => en(festonVentana(), -X + 0.36, 4.98, z, Math.PI / 2)),
     en(nombrar(cuadro("casita"), "c4"), -X + 0.16, 3.2, 3.9, Math.PI / 2),
@@ -243,12 +300,13 @@ function sala(): Escenario3D {
     en(entrada.grupo, 3.2, 0, Z1 - 0.22, Math.PI),
     fueraPorche.grupo,
     ...techo.map((l) => l.grupo),
+    tejado(),
     en(tecla.grupo, 1.55, 1.95, Z1 - 0.2, Math.PI),
     asiento(en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI), -2.8, 9.5, 0),
-    en(mesita(), 0, 0, 9.9, 2.8),
+    en(mesaFrente, 0, 0, 9.9, 2.8),
+    dinero,
     en(nombrar(cuadro("paisaje", 0.7, 0.5), "c7"), -3.6, 3.4, Z1 - 0.16, Math.PI),
     en(nombrar(cuadro("corazon", 0.42, 0.42), "c8"), -2, 3.5, Z1 - 0.16, Math.PI),
-    en(reloj(), -0.4, 4.2, Z1 - 0.14, Math.PI),
     en(festonVentana(2.4), 3.2, 4.75, Z1 - 0.45, Math.PI),
     en(colgador.grupo, 5.4, 0, 10.2, Math.PI + 0.45),
     en(planta(false), 6.3, 0, 8.9),
@@ -290,12 +348,18 @@ function sala(): Escenario3D {
         h.ventana.abrir(h.abierta, t);
       });
       soldado.animar();
+      candeleros.forEach((c) => c.animar(t));
       chocolatada.animar(t);
       otraTaza.animar(t);
       rincon.animar(t);
       aparato.animar(t, leerRadio().sonando);
     },
     pulsar: tecla.pulsar,
+    // Las dos ventanas de la izquierda dan al jardín.
+    saltos: VENTANAS_LADO.map((z, i) => ({ z, bit: 2 << i })),
+    // Fuera se puede explorar hasta el final: solo la casa es sólida, lo demás
+    // se atraviesa.
+    afuera: { x0: -200, x1: 200, z0: -200, z1: 200, solidos: [{ x0: -X - 0.15, x1: X + 0.15, z0: Z0 - 0.15, z1: Z1 + 0.15 }] },
     ventanas(abiertas, aOscuras) {
       huecos.forEach((h, i) => {
         h.meta = abiertas & (1 << i) ? 1 : 0;
@@ -303,6 +367,7 @@ function sala(): Escenario3D {
       });
     },
     avivar: fuego.avivar,
+    velas: (apagadas) => candeleros.forEach((c) => c.encender(apagadas)),
     lampara: pie.encender,
     cascanueces: soldado.comer,
     gorro: colgador.gorro,

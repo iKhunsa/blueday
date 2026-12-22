@@ -1,7 +1,7 @@
 // El regalo que se abre es el mismo modelo voxel que está bajo el árbol: se le
 // separa la tapa (con su lazo) y se ahueca la base. Dentro va su foto o un
 // detalle. El origen es el centro de la base.
-import { Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from "three";
+import { Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader, Vector3 } from "three";
 import { urlFoto } from "@/lib/arbol/imagen";
 import { modeloDe } from "@/lib/arbol/voxel/modelos";
 import { clave, type Rejilla, type Voxel } from "@/lib/arbol/voxel/rejilla";
@@ -74,16 +74,20 @@ export function cajaRegalo(tipo: string, fotoId?: string) {
   const grupo = new Group().add(base, tapa, sorpresa);
   grupo.traverse((o) => (o.raycast = () => {}));
 
+  const bolsa = corte > 1;
   /** `abierta` 0..1 aparta la tapa; `sube` 0..1 saca lo de dentro. */
   function abrir(abierta: number, sube: number) {
     tapa.position.set(-abierta * ancho * 0.85, bisagra + Math.sin(abierta * Math.PI) * 0.28 - abierta * bisagra * 0.8, -abierta * ancho * 0.6);
     tapa.rotation.z = abierta * 0.45;
-    sorpresa.visible = arriba.size === 0 ? sube > 0 : abierta > 0.3;
-    sorpresa.position.y = altoCuerpo * 0.3 + sube * (altoCuerpo * 0.7 + 0.24);
+    sorpresa.visible = bolsa ? sube > 0 : abierta > 0.3;
+    sorpresa.position.y = altoCuerpo * 0.3 + sube * (altoCuerpo * (bolsa ? 1.1 : 0.7) + 0.24);
     sorpresa.scale.setScalar(0.4 + 0.6 * sube);
-    sorpresa.rotation.y = (1 - sube) * 2.5;
+    // De la bolsa sale en la mano, sin dar vueltas.
+    sorpresa.rotation.y = bolsa ? 0 : (1 - sube) * 2.5;
   }
   const soltar = () => [base, cubierta].forEach((m) => m?.geometry.dispose());
   abrir(0, 0);
-  return { grupo, tapa, abrir, soltar, ancho, alto: altoCuerpo };
+  /** Por donde se coge lo de dentro: su borde de arriba, en el mundo. */
+  const agarre = () => sorpresa.localToWorld(new Vector3(0, 0.19, 0));
+  return { grupo, tapa, abrir, soltar, bolsa, agarre, ancho, alto: altoCuerpo };
 }

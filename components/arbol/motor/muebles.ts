@@ -2,7 +2,6 @@
 import { BufferAttribute, BufferGeometry, Points, PointsMaterial, Color, Vector3, BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight } from "three";
 import { banda, caja, capsula, cortar, curva, elipsoide, esfera, restar, toro, tubo, unir } from "@/lib/arbol/voxel/formas";
 import { ruido, voxelizar, type Parte, type Vec3 } from "@/lib/arbol/voxel/rejilla";
-import { halos } from "./brillos";
 import { geometria, malla } from "./malla";
 import { bloque, bloques, liso, plano, type Medida } from "./piezas3d";
 
@@ -139,22 +138,16 @@ export function chimenea(): { grupo: Group; animar: (t: number) => void; avivar:
     { f: esfera([x + 0.21, 1.74, 0.56], 0.095), c: "#e4d5b8", m: "tela" },
     { f: capsula([x, 2.42, 0.5], [x, 2.3, 0.55], 0.015), c: "#c6a15b", m: "metal" },
   ];
-  const velas = [-1.05, -0.86, 1.02].flatMap((x, i): Parte[] => [
-    { f: tubo([[x, 2.55, 0.25], [x, 2.78 + (i % 2) * 0.12, 0.25]], 0.055), c: "#e4d5b8" },
-    { f: elipsoide([x, 2.9 + (i % 2) * 0.12, 0.25], [0.026, 0.06, 0.026]), c: "#ffd489", m: "luz" },
-  ]);
   const ramas: Parte[] = Array.from({ length: 90 }, (_, i) => {
     const x = -1.3 + (i / 89) * 2.6;
     return { f: esfera([x, 2.55 + ruido(i, 1, 1) * 0.07, 0.4 + ruido(i, 2, 2) * 0.14], 0.05), c: ["#204c35", "#326344", "#285a43"][i % 3] };
   });
-  grupo.add(voxel(0.035, [...calcetin(-0.95, "#8a171d"), ...calcetin(0.95, "#285a43"), ...velas, ...ramas,
+  grupo.add(voxel(0.035, [...calcetin(-0.95, "#8a171d"), ...calcetin(0.95, "#285a43"), ...ramas,
     ...[-0.5, 0.1, 0.55].map((x): Parte => ({ f: esfera([x, 2.62, 0.52], 0.045), c: "#b11112", m: "satinado" }))]));
-  // El fuego proyecta sombras; las velas, solo su halo.
   lumbre.castShadow = true;
   lumbre.shadow.mapSize.set(512, 512);
   lumbre.shadow.bias = -0.004;
   lumbre.shadow.radius = 6;
-  const llamitas = [-1.05, -0.86, 1.02].map((x, i) => new Vector3(x, 2.9 + (i % 2) * 0.12, 0.25));
   // Zonas de toque: las dos medias y la boca del hogar.
   const zona = (accion: string, tam: [number, number, number], x: number, y: number, z: number) => {
     const m = new Mesh(new BoxGeometry(...tam), new MeshBasicMaterial({ visible: false }));
@@ -165,7 +158,7 @@ export function chimenea(): { grupo: Group; animar: (t: number) => void; avivar:
   zona("media", [0.5, 0.85, 0.35], -0.85, 2.05, 0.58);
   zona("media", [0.5, 0.85, 0.35], 1.05, 2.05, 0.58);
   zona("fuego", [1.3, 1.3, 0.4], 0, 0.7, 0.42);
-  grupo.add(...llamas, lumbre, halos(llamitas, llamitas.map(() => new Color("#ff9a40")), 0.16, 0.4));
+  grupo.add(...llamas, lumbre);
 
   let avivado = -100;
   return {
@@ -300,17 +293,14 @@ export function puerta() {
   return { grupo, abrir: (cuanto: number) => void (hoja.rotation.y = -cuanto * 1.75) };
 }
 
-/** Mesita con taza humeante, libro y vela. */
+/** Mesita con un libro; la vela se le pone aparte. */
 export function mesita(): Group {
   const madera: Parte["c"] = (x) => (Math.floor(x * 6 + 30) % 2 ? "#643c2d" : "#6e4432");
-  const vela = halos([new Vector3(0.34, 1.08, 0.2)], [new Color("#ff9a40")], 0.14, 0.4);
-  return new Group().add(vela, voxel(0.035, [
+  return new Group().add(voxel(0.035, [
     { f: caja([0, 0.72, 0], [0.55, 0.05, 0.4], 0.02), c: madera, m: "satinado" },
     ...[-0.45, 0.45].flatMap((x) => [-0.3, 0.3].map((z): Parte => ({ f: caja([x, 0.34, z], [0.045, 0.35, 0.045]), c: "#43251f" }))),
     { f: caja([0.18, 0.8, -0.04], [0.2, 0.035, 0.15], 0.008), c: "#8a171d" },
     { f: caja([0.18, 0.845, -0.04], [0.18, 0.012, 0.14]), c: "#e4d5b8" },
-    { f: tubo([[0.34, 0.78, 0.2], [0.34, 0.98, 0.2]], 0.045), c: "#e4d5b8" },
-    { f: elipsoide([0.34, 1.07, 0.2], [0.022, 0.05, 0.022]), c: "#ffd489", m: "luz" },
   ]));
 }
 

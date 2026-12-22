@@ -1,32 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
-import Cielo from "@/components/Cielo";
+import { useState } from "react";
 import { regaloDeVisita } from "@/lib/arbol/acciones";
 import { CINE_INICIAL } from "@/lib/arbol/cine";
 import Casetes from "./Casetes";
 import Cine from "./Cine";
-import BotonPantalla from "./BotonPantalla";
 import Editor from "./Editor";
 import Entrada from "./Entrada";
 import Recorrido from "./Recorrido";
 import { useArbol, type Conexion } from "./useArbol";
-import Visor from "./Visor";
-
-const ESCRITORIO = "(min-width: 900px)";
-
-function useEsEscritorio() {
-  return useSyncExternalStore(
-    (avisar) => {
-      const consulta = window.matchMedia(ESCRITORIO);
-      consulta.addEventListener("change", avisar);
-      return () => consulta.removeEventListener("change", avisar);
-    },
-    () => window.matchMedia(ESCRITORIO).matches,
-    () => false,
-  );
-}
 
 const AVISOS: Record<Conexion, string> = {
   cargando: "Trayendo el árbol…",
@@ -38,7 +20,6 @@ const AVISOS: Record<Conexion, string> = {
 
 export default function PaginaArbol() {
   const arbol = useArbol();
-  const escritorio = useEsEscritorio();
   const { estado, conexion } = arbol;
   const [recorriendo, setRecorriendo] = useState(false);
   const listo = conexion !== "sin-sesion" && conexion !== "cargando";
@@ -47,6 +28,12 @@ export default function PaginaArbol() {
   /** Casete cuya pantalla cerré yo; la película sigue para los demás. */
   const [oculta, setOculta] = useState<number | null>(null);
   const hayPelicula = listo && cine.puesta !== null;
+  // Al entrar o recargar se ve el editor, aunque hubiera una cinta puesta.
+  const [recibido, setRecibido] = useState(false);
+  if (listo && !recibido) {
+    setRecibido(true);
+    setOculta(cine.puesta);
+  }
   if (cine.puesta === null && oculta !== null) setOculta(null);
 
   const meterCinta = (n: 0 | 1) => {
@@ -56,22 +43,12 @@ export default function PaginaArbol() {
   };
 
   return (
-    <>
-      <Cielo navidad />
-      <main className="pagina-arbol mx-auto flex h-dvh max-w-6xl flex-col gap-3 p-3 pt-[calc(env(safe-area-inset-top)+2rem)]">
-        <header className="no-imprimir flex items-center justify-between gap-3">
-          <Link href="/" className="boton-arbol">← Volver</Link>
-          <h1 className="font-frase sr-only text-xl italic sm:not-sr-only sm:text-2xl">Nuestro árbol</h1>
-          {listo && <button onClick={() => setRecorriendo(true)} className="boton-arbol">🚶 Recorrer</button>}
-          {listo && <button onClick={() => (hayPelicula && oculta !== null ? setOculta(null) : setCasetes(true))} className="boton-arbol">
-            {hayPelicula && oculta !== null ? "📺 Ver película" : "📼 Casetes"}
-          </button>}
-          <BotonPantalla />
-          <p role="status" className="w-24 text-right text-xs text-[var(--texto-suave)]">{AVISOS[conexion]}</p>
-        </header>
+      <main className="pagina-arbol">
         {conexion === "sin-sesion" ? (
           <Entrada alEntrar={arbol.sincronizar} />
-        ) : !listo ? null : recorriendo ? (
+        ) : !listo ? (
+          <p role="status" className="nota grid h-full place-items-center">{AVISOS.cargando}</p>
+        ) : recorriendo ? (
           // El editor se desmonta mientras tanto: un solo lienzo 3D a la vez.
           <Recorrido
             estado={estado}
@@ -83,10 +60,14 @@ export default function PaginaArbol() {
             alRecibirRegalo={() => arbol.cambiar(regaloDeVisita(estado))}
             pausado={casetes || (hayPelicula && oculta !== cine.puesta)}
           />
-        ) : escritorio ? (
-          <Editor {...arbol} />
         ) : (
-          <Visor estado={estado} />
+          <Editor
+            {...arbol}
+            aviso={AVISOS[conexion]}
+            hayPelicula={hayPelicula}
+            alRecorrer={() => setRecorriendo(true)}
+            alPelicula={() => (hayPelicula ? setOculta(null) : setCasetes(true))}
+          />
         )}
         {casetes && (
           <Casetes cintas={cine.cintas} alGuardar={(cintas) => arbol.emitir({ cintas })} alCerrar={() => setCasetes(false)} />
@@ -101,6 +82,5 @@ export default function PaginaArbol() {
           />
         )}
       </main>
-    </>
   );
 }

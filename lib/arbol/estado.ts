@@ -52,6 +52,8 @@ export type Config = {
   lampara: boolean;
   /** Ventanas abiertas, un bit cada una. */
   ventanas: number;
+  /** Velas apagadas, un bit cada una. */
+  velas: number;
   /** Cómo alumbran las luces del árbol, y a qué velocidad. */
   animacion: Animacion;
   ritmo: number;
@@ -83,6 +85,7 @@ export const CONFIG_INICIAL: Config = {
   regalo: "",
   lampara: true,
   ventanas: 0,
+  velas: 0,
   animacion: "respiran",
   ritmo: 1,
   cuadros: {},
@@ -185,6 +188,7 @@ const VALORES_CONFIG: { [K in keyof Config]: (v: unknown) => boolean } = {
   regalo: (v) => v === "" || esId(v),
   lampara: (v) => typeof v === "boolean",
   ventanas: (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 7,
+  velas: (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 31,
   animacion: (v) => esUno(ANIMACIONES, v),
   ritmo: (v) => (RITMOS as readonly unknown[]).includes(v),
   cuadros: (v) => esFotos(v, 16),

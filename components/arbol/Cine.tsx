@@ -187,7 +187,7 @@ export default function Cine({ sesion, desfase, alCambiar, alOcultar }: Props) {
           {sesion.play ? "⏸ Pausa" : "▶ Seguir"}
         </button>
         <button className="boton-arbol" onClick={() => saltar(ahora() + 10)}>+10 s</button>
-        <button className="boton-arbol" onClick={() => void dialogo.current?.requestFullscreen?.()}>⛶ Pantalla completa</button>
+        <button className="boton-arbol" onClick={() => void document.documentElement.requestFullscreen?.()}>⛶ Pantalla completa</button>
         <button className="boton-arbol" onClick={() => alCambiar({ puesta: null, play: false, pos: 0 })}>⏏ Sacar casete</button>
         <button className="boton-arbol" onClick={() => dialogo.current?.close()}>Volver a la sala</button>
       </div>

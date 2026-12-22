@@ -251,3 +251,18 @@ La auditoría midió 49 FPS con la versión anterior, pero con otra decoración:
 - ![15_isometricas](capturas/15_isometricas.png) `15_isometricas.png`
 - ![16_antes_despues](capturas/16_antes_despues.png) `16_antes_despues.png`
 - ![17_editor_noche](capturas/17_editor_noche.png) `17_editor_noche.png`
+
+## Editor "cozy minimal" y detalles del recorrido (22 de diciembre)
+
+- Editor de `/arbol`: barra superior, categorías a la izquierda, visor completo, inventario a la derecha
+  (hoja inferior en el teléfono) y barra de ambiente. Deshacer y rehacer, panel del objeto
+  seleccionado, modos Recorrer y Disfrutar. Iconos Lucide, miniaturas 3D de los propios modelos.
+  Atajos: Ctrl+Z, Ctrl+Y, R (girar), D (duplicar), Supr, H (inventario), Esc.
+- Al recargar no se abre la película: queda en «Ver película».
+- Recorrido: manos lisas y articuladas; Tab oculta los botones; velas que se apagan y se encienden
+  con un encendedor; billete de juguete tras el sofá; y saltando desde el sofá por una ventana
+  abierta se sale al jardín (se vuelve igual).
+- Sonidos y música nuevos: créditos en `public/sonidos/CREDITOS.md`.
+
+Pendiente antes de publicar: `npm run build` con el servidor de desarrollo parado y prueba en un
+teléfono real.
