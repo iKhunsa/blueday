@@ -166,7 +166,7 @@ export function melodia(): () => void {
 /** "¡Jo, jo, jo!", grabado. */
 export const jojojo = () => void grabacion("jojojo", 0.9);
 
-export const cascabeles = () => void grabacion("cascabeles", 0.5);
+export const cascabeles = (volumen = 0.5) => void grabacion("cascabeles", volumen);
 
 /** El leño cae al fuego: golpe sordo y la madera estallando en las llamas. */
 export function lena() {
@@ -266,8 +266,6 @@ export const soplo = () => ruidoSeco(700, 0.25, 0.07, 0, "bandpass");
 
 /** La música del baile de los duendes. */
 export const musicaDuendes = () => void grabacion("duendes-baile", 0.5);
-/** Cada duende tiene su risa. */
-export const risaDuende = (i: number) => void grabacion(`duende${i + 1}`, 0.55);
 
 /** El pasito de un duende: golpecito de suela y su cascabel; `tono` distingue a cada uno. */
 export function pasoDuende(tono = 1) {
