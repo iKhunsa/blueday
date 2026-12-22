@@ -35,6 +35,8 @@ type Props = {
   /** "Guardado", "Guardando…" o el aviso de conexión. */
   aviso: string;
   hayPelicula: boolean;
+  /** Título de la película que está puesta y aún no se está viendo aquí. */
+  enCartel: string | null;
   alRecorrer: () => void;
   alPelicula: () => void;
 };
@@ -229,6 +231,11 @@ export default function Editor(props: Props) {
             {completa ? <Minimize size={16} /> : <Maximize size={16} />}
           </Accion>
         </div>
+        {props.enCartel !== null && !disfrutar && (
+          <button type="button" className="boton boton-principal en-cartel no-imprimir" onClick={props.alPelicula}>
+            <Clapperboard size={16} />En la tele: «{props.enCartel}» · Ver aquí
+          </button>
+        )}
         {disfrutar && (
           <button type="button" className="boton volver-a-decorar" onClick={() => setDisfrutar(false)}><X size={16} />Volver a decorar</button>
         )}

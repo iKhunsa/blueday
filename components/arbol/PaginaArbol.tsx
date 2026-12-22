@@ -65,6 +65,8 @@ export default function PaginaArbol() {
             {...arbol}
             aviso={AVISOS[conexion]}
             hayPelicula={hayPelicula}
+            // Puesta desde otro aparato, o desde antes de recargar: se ofrece verla.
+            enCartel={hayPelicula && oculta === cine.puesta ? cine.cintas[cine.puesta!].titulo : null}
             alRecorrer={() => setRecorriendo(true)}
             alPelicula={() => (hayPelicula ? setOculta(null) : setCasetes(true))}
           />

@@ -392,6 +392,7 @@ body {
 /* Sobre el visor */
 .camara { position: absolute; right: 8px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 2px; padding: 2px; border-radius: 8px; background: rgb(28 32 30 / 0.86); }
 .camara .icono { width: 32px; height: 32px; }
+.en-cartel { position: absolute; left: 50%; top: 12px; translate: -50% 0; max-width: calc(100% - 24px); overflow: hidden; }
 .volver-a-decorar { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); translate: -50% 0; }
 .contextual { position: absolute; left: 12px; right: 56px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; max-width: 320px; padding: 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--panel); animation: aparecer 160ms cubic-bezier(0.23, 1, 0.32, 1); }
 .colores { display: flex; flex-wrap: wrap; gap: 2px; }
