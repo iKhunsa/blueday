@@ -5,11 +5,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as EventoPu
 import type { Paso } from "@/lib/arbol/caminar";
 import { REGALOS, type Estado } from "@/lib/arbol/estado";
 import { bajarDelTrineo, crearCaminante, crearMotor, girarVista, levantarse, saltar, type Motor } from "./motor/motor";
-import {
-  aterrizaje, casetera, chimenea, estaCallado, golpecito, interruptorClic, paso, porDistancia, ronroneo, salto,
-  sentarse, silenciar, sorbo,
-  brillo, brisa, cascabeles, toctoc, pisadaLadron, musicaDuendes, cerilla, soplo, abrirPuerta, cerrarPuerta, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela,
-} from "@/lib/arbol/sonido";
+import { aterrizaje, casetera, chimenea, estaCallado, golpecito, interruptorClic, paso, porDistancia, ronroneo, salto, sentarse, silenciar, sorbo, brillo, brisa, cascabeles, toctoc, pisadaLadron, musicaDuendes, cerilla, soplo, abrirPuerta, cerrarPuerta, crac, estallido, jojojo, lena, madera, marcha, pagina, tallar, tela, chillido, musicaFiesta } from "@/lib/arbol/sonido";
 import { ANIMACIONES, NOMBRES_ANIMACION, NOMBRES_RITMO, RITMOS, type Animacion } from "@/lib/arbol/animacion";
 import CuadroFoto from "./CuadroFoto";
 import BotonPantalla from "./BotonPantalla";
@@ -83,6 +79,8 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   }, [volando]);
   /** Tab deja la vista limpia, sin botones. */
   const [limpio, setLimpio] = useState(false);
+  /** Mimando al peluche o en su fiesta: sin botones y con música. */
+  const [deFiesta, setDeFiesta] = useState(false);
   /** Las teclas apretadas, para hundir su botón en pantalla. */
   const [pulsadas, setPulsadas] = useState<ReadonlySet<Paso | "salto">>(new Set());
   const marcar = (cual: Paso | "salto", si: boolean) =>
@@ -98,6 +96,8 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
   const foto = estado.fotos.find((f) => f.id === fotoAbierta);
   // Referencia estable: el motor avisa más tarde, con el estado que haya entonces.
   const recibir = useRef(alRecibirRegalo);
+  const esperas = useRef<number[]>([]);
+  const callarFiesta = useRef<(segundos?: number) => void>(() => {});
   useEffect(() => {
     recibir.current = alRecibirRegalo;
   }, [alRecibirRegalo]);
@@ -108,8 +108,24 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
     nuevo.conTalla(tallar);
     nuevo.conRegalo(estallido);
     nuevo.conVisita(() => recibir.current());
+    nuevo.conFiesta((activa) => {
+      setDeFiesta(activa);
+      if (!activa) return callarFiesta.current();
+      // El chillido suena al brotar el corazón; la música, al llegar al claro.
+      pausarRadio();
+      esperas.current.push(window.setTimeout(chillido, 3900), window.setTimeout(() => {
+        callarFiesta.current = musicaFiesta();
+      }, 7600), window.setTimeout(brillo, 34_200),
+      // La música se despide antes de volver a la sala.
+      window.setTimeout(() => callarFiesta.current(3.2), 38_400));
+    });
     setMotor(nuevo);
-    return nuevo.destruir;
+    const pendientes = esperas.current;
+    return () => {
+      pendientes.forEach(window.clearTimeout);
+      callarFiesta.current();
+      nuevo.destruir();
+    };
   }, [caminante]);
 
   // Las frases de cada día, para llenar los libros.
@@ -469,7 +485,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
         cerrarLibro();
       }}
       // Cerrar la radio o una foto de dentro no debe sacarte del recorrido.
-      onClose={(e) => e.target === e.currentTarget && alSalir()} aria-label="Recorrer el lugar" data-limpio={limpio}
+      onClose={(e) => e.target === e.currentTarget && alSalir()} aria-label="Recorrer el lugar" data-limpio={limpio || deFiesta}
       className="m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-black p-0 text-[var(--texto)] outline-none">
       <canvas ref={lienzo} className="block h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
         onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={alSoltar} />
@@ -526,7 +542,7 @@ export default function Recorrido({ estado, alSalir, alPulsarLuz, alMeterCinta, 
       <details className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] max-w-56 text-right text-xs">
         <summary className="boton-arbol list-none">Controles</summary>
         <div className="mt-2 flex flex-col gap-2 rounded-2xl border border-white/15 bg-[#040d24]/90 p-3 text-left">
-          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; con Shift corres; salta con la barra espaciadora; Tab oculta los botones. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, los libros, las ventanas, la puerta, la copa del árbol o el interruptor, las velas, las plantas, el muñeco. Fuera, el trineo: mira arriba o abajo para subir o bajar, W/S velocidad, A/D virar; toca el suelo o pulsa E para aterrizar. Y mira las medias de la chimenea.</p>
+          <p>Arrastra para mirar. Camina con WASD, las flechas o los botones; con Shift corres; salta con la barra espaciadora; Tab oculta los botones. Toca el gato, la taza, los casetes, la radio, un sofá, el perchero, los cuadros, los regalos, el fuego, el tocón, los libros, las ventanas, la puerta, la copa del árbol o el interruptor, las velas, las plantas, el muñeco, el plesiosaurio de peluche. Fuera, el trineo: mira arriba o abajo para subir o bajar, W/S velocidad, A/D virar; toca el suelo o pulsa E para aterrizar. Y mira las medias de la chimenea.</p>
           <label className="flex flex-col gap-1">
             Sensibilidad
             <input type="range" min="0.4" max="2" step="0.1" value={ajustes.sensibilidad}

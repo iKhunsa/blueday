@@ -8,6 +8,7 @@ import { ruido } from "@/lib/arbol/voxel/rejilla";
 import { halos } from "./brillos";
 import { trineoMagico } from "./trineo";
 import { ladron } from "./ladron";
+import { peluche as nessi } from "./peluche";
 import { billete, candelero } from "./tesoros";
 import { cascanueces, colgante, cuadro, festonVentana, lampara, perchero, planta } from "./adornos";
 import { exterior, porche } from "./exterior";
@@ -245,6 +246,17 @@ function sala(): Escenario3D {
   // Mira a la sala, echado hacia atrás y un poco ladeado.
   muneco.rotation.set(-0.3, Math.PI + 0.35, 0.13, "YXZ");
   muneco.userData.accion = "muneco";
+  // El plesiosaurio de peluche, en el sofá de enfrente, al lado del bribón.
+  const { grupo: mascota, huesos } = nessi();
+  mascota.scale.setScalar(0.66);
+  // En el hueco libre del asiento, sin tocar cojines ni al bribón: vuelto a la
+  // sala, ladeando la cabeza hacia él y con la cola recogida.
+  mascota.position.set(-3.3, 0.945, 9.42);
+  mascota.rotation.y = Math.PI - 0.22;
+  huesos.cabeza.rotation.set(0.05, -0.35, 0.14);
+  huesos.cuelloAlto.rotation.z = 0.07;
+  huesos.cola.rotation.y = 0.55;
+  Object.assign(mascota.userData, { accion: "peluche", huesos });
   const carro = trineoMagico();
   carro.grupo.position.set(-12.5, -0.12, -0.8);
   carro.grupo.rotation.y = -Math.PI / 2;
@@ -302,6 +314,7 @@ function sala(): Escenario3D {
     // El gato, en el cojín del sofá.
     en(michi.grupo, -5.45, 0.95, 3.5, Math.PI / 2),
     paseante.grupo,
+    mascota,
     en(pie.grupo, -6.25, 0, 6.85),
     // La taza, sobre la mesita de la izquierda.
     en(chocolatada.grupo, -5.555, 0.775, 0.476, 2.6),
@@ -328,7 +341,7 @@ function sala(): Escenario3D {
     ...techo.map((l) => l.grupo),
     tejado(),
     en(tecla.grupo, 1.55, 1.95, Z1 - 0.2, Math.PI),
-    asiento(en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI), 0, [-3.65, 9.5], [-1.95, 9.5]),
+    asiento(en(sofa("#2d4658", "#22384a", ["#e4d5b8", "#c6a15b"]), -2.8, 0, 9.6, Math.PI), 0, [-4.1, 9.5], [-1.95, 9.5]),
     en(mesaFrente, 0, 0, 9.9, 2.8),
     dinero,
     carro.grupo,

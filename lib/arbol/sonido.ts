@@ -49,6 +49,41 @@ function nota(frecuencia: number, inicio: number, duracion: number, volumen: num
   return oscilador;
 }
 
+/** El chillidito del peluche al apretarlo: dos «¡iii!» que suben. */
+export function chillido() {
+  [[0, 620, 1180, 0.16], [0.19, 760, 1560, 0.24]].forEach(([inicio, desde, hasta, dura]) => {
+    const o = nota(desde, inicio, dura, 0.14, "triangle");
+    const t = audio().currentTime + inicio;
+    o.frequency.setValueAtTime(desde, t);
+    o.frequency.exponentialRampToValueAtTime(hasta, t + dura * 0.55);
+    o.frequency.exponentialRampToValueAtTime(hasta * 0.82, t + dura);
+  });
+  // Y el tintineo del corazón.
+  [1319, 1661, 1976, 2637].forEach((f, i) => nota(f, 0.42 + i * 0.07, 0.5, 0.045));
+}
+
+/** La música de la fiesta; devuelve cómo apagarla poco a poco. */
+export function musicaFiesta(): (segundos?: number) => void {
+  const a = new Audio("/musica/adornen-los-salones.mp3");
+  a.volume = 0.55;
+  a.muted = callado;
+  grabaciones.add(a);
+  void a.play().catch(() => {});
+  let bajando = 0;
+  return (segundos = 1) => {
+    // Ya se está apagando: no se vuelve a empezar.
+    if (bajando) return;
+    const paso = a.volume / (segundos * 20);
+    bajando = window.setInterval(() => {
+      a.volume = Math.max(0, a.volume - paso);
+      if (a.volume > 0.001) return;
+      window.clearInterval(bajando);
+      a.pause();
+      grabaciones.delete(a);
+    }, 50);
+  };
+}
+
 export function campanita() {
   const base = 880 + Math.random() * 440;
   nota(base, 0, 0.25, 0.08);

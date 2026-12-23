@@ -26,6 +26,9 @@ import { rango, tomoDe, type Dia } from "@/lib/arbol/libros";
 import { cajaRegalo } from "./regalo";
 import { BAILE, compania } from "./duendes";
 import { ladron, PASOS_LADRON } from "./ladron";
+import { DURA_FIESTA } from "./baile";
+import { crearFiesta, velo } from "./fiesta";
+import { corazon, type Huesos } from "./peluche";
 import { despegue, nevada, volar, type Vuelo } from "./trineo";
 import { encendedor } from "./tesoros";
 import { VIRUTA, VIRUTA_HOLLIN, confeti, gorro, leno, nuez, personaje, ribete, santa } from "./sorpresas";
@@ -317,6 +320,53 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     else render.render(escena, camara);
   };
 
+  // ---- la fiesta de los peluches: otra escena, que se dibuja en lugar de la sala ----
+  let fiesta: { mundo: ReturnType<typeof crearFiesta>; inicio: number } | null = null;
+  let alCambiarFiesta: (activa: boolean) => void = () => {};
+  const fogonazo = caminante ? velo(camara) : null;
+  fogonazo?.(0);
+  /** Segundo en el que se vuelve: el fogonazo se apaga desde ahí. */
+  let regreso = -Infinity;
+  /** Cambia qué escena y cámara pinta la composición. */
+  const enfocar = (s: Scene, c: PerspectiveCamera) => {
+    const paso = composicion?.passes[0] as RenderPass | undefined;
+    if (paso) Object.assign(paso, { scene: s, camera: c });
+  };
+  function empezarFiesta() {
+    const mundo = crearFiesta(perfil.sombra);
+    if (calidad === "cpu") mundo.escena.traverse((o) => "isPointLight" in o && (o.visible = false));
+    mundo.escena.environment = escena.environment;
+    mundo.escena.environmentIntensity = 0.24;
+    // Con su árbol, tal como lo decoraron.
+    mundo.escena.add(colgado);
+    if (arbolActual) mundo.escena.add(arbolActual);
+    enfocar(mundo.escena, mundo.camara);
+    caminante!.pasos.clear();
+    fiesta = { mundo, inicio: performance.now() };
+  }
+  function acabarFiesta() {
+    const { mundo } = fiesta!;
+    fiesta = null;
+    escena.add(colgado);
+    if (arbolActual) decorado.add(arbolActual);
+    enfocar(escena, camara);
+    mundo.liberar();
+    render.shadowMap.needsUpdate = true;
+    caminante!.pasos.clear();
+    regreso = performance.now();
+    alCambiarFiesta(false);
+  }
+  function festejar() {
+    const { mundo, inicio } = fiesta!;
+    const t = (performance.now() - inicio) / 1000;
+    if (t >= DURA_FIESTA) return acabarFiesta();
+    mundo.animar(t, lienzo.clientWidth / lienzo.clientHeight);
+    // Aquí todo se mueve: las sombras se rehacen en cada fotograma.
+    render.shadowMap.needsUpdate = true;
+    if (composicion) composicion.render();
+    else render.render(mundo.escena, mundo.camara);
+  }
+
   const colocarCamara = () => {
     if (caminante) return;
     const d = DISTANCIA * acercamiento;
@@ -460,6 +510,8 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
     if (!pendiente && t - antes < 1 / perfil.fps - 0.002) return;
     antes = t;
     pendiente = false;
+    if (fiesta) return void festejar();
+    fogonazo?.(1 - (performance.now() - regreso) / 900);
     if (caminante && fondo && cruce) cruzar();
     else if (caminante?.vuelo && fondo?.trineo) volando(dt, t);
     else if (caminante && fondo) {
@@ -900,6 +952,10 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
       gato.userData.acariciar();
       return { hecho: "gato", aviso: "Prrrr…" };
     }
+    if (accion === "peluche") {
+      mimar(objetoTocado!);
+      return { hecho: "peluche", aviso: "¡Qué cosita más linda!" };
+    }
     if (accion === "estrella") {
       const poniendo = estrellaQuitada;
       moverEstrella(config.punta!);
@@ -1125,6 +1181,66 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
         manoJugador!.mover(contacto, suavizar((t - 0.15) / 0.75) * suavizar((4.9 - t) / 0.7), true, { agarre: 0.22, ondea: 1 });
       },
     });
+  }
+
+  /**
+   * Al peluche no se le acaricia como a un gato: dos palmaditas en la cabeza y
+   * cosquillas bajo la barbilla. Le brota un corazón y, con él, la fiesta.
+   */
+  function mimar(mascota: Object3D) {
+    const huesos = mascota.userData.huesos as Huesos;
+    const amor = corazon();
+    const sobre = mascota.localToWorld(new Vector3(0, 1.4, 0.17));
+    const talla = mascota.scale.x;
+    amor.visible = false;
+    escena.add(amor);
+    // Cómo estaba sentado, para dejarlo igual al terminar.
+    const postura = Object.values(huesos).map((h) => [h, h.rotation.clone()] as const);
+    const coronilla = mascota.localToWorld(new Vector3(0, 1.0, 0.13));
+    const barbilla = mascota.localToWorld(new Vector3(0, 0.74, 0.27));
+    const centro = mascota.localToWorld(new Vector3(0, 0.72, 0.1));
+    const frente = new Vector3(0, 0, 1).applyQuaternion(mascota.getWorldQuaternion(new Quaternion()));
+    const DESDE = 3.8;
+    actuar({
+      dura: 7.6, centro, ojo: asomarse(centro, 1.05, 0.45, frente),
+      paso(t) {
+        // Dos palmaditas: la mano cae, el peluche se hunde un poco y rebota.
+        const palmada = t > 1 && t < 2.2 ? Math.max(0, Math.sin(((t - 1) / 0.6) * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5) : 0;
+        const cosquillas = suavizar((t - 2.3) / 0.45) * suavizar((4.5 - t) / 0.45);
+        const punto = coronilla.clone().setY(coronilla.y + (1 - palmada) * 0.13 - palmada * 0.02);
+        punto.lerp(barbilla.clone().addScaledVector(frente, 0.02 + Math.sin(t * 13) * 0.012), suavizar((t - 2.15) / 0.5));
+        manoJugador!.mover(punto, suavizar((t - 0.1) / 0.8) * suavizar((4.9 - t) / 0.6), false, {
+          agarre: 0.18 + cosquillas * (0.3 + Math.sin(t * 17) * 0.22), ondea: cosquillas, volteo: cosquillas * 2.3,
+        });
+
+        // Se hunde con cada palmada, estira el cuello para las cosquillas y aletea feliz.
+        const feliz = suavizar((t - 3.6) / 0.4) * suavizar((6.9 - t) / 0.5);
+        huesos.cuelloBajo.rotation.set(palmada * 0.16 - cosquillas * 0.2, 0, Math.sin(t * 6) * 0.08 * cosquillas);
+        huesos.cuelloAlto.rotation.set(palmada * 0.08 - cosquillas * 0.06, 0, Math.sin(t * 6) * 0.06 * cosquillas);
+        huesos.cabeza.rotation.set(palmada * 0.2 - cosquillas * 0.25, Math.sin(t * 3) * 0.2 * feliz, Math.sin(t * 6 + 1) * 0.16 * (cosquillas + feliz));
+        const aleteo = Math.sin(t * 14) * 0.45 * feliz;
+        huesos.aletaDI.rotation.z = -aleteo;
+        huesos.aletaDD.rotation.z = aleteo;
+        huesos.cola.rotation.y = Math.sin(t * 9) * 0.5 * Math.max(cosquillas, feliz);
+
+        const k = suavizar((t - DESDE) / 0.9);
+        amor.visible = k > 0;
+        // Aparece con un pequeño rebote, sube latiendo y mira a la cámara.
+        amor.scale.setScalar(0.34 * (k + Math.sin(k * Math.PI) * 0.35) * (1 + Math.max(0, Math.sin(t * 9)) * 0.1));
+        amor.position.copy(sobre).y += suavizar((t - DESDE) / 3.6) * 0.28;
+        amor.quaternion.copy(camara.quaternion);
+        const brinco = Math.abs(Math.sin(t * 7)) * feliz;
+        mascota.scale.set(talla, talla * (1 + brinco * 0.1 - palmada * 0.09), talla);
+        fogonazo!(suavizar((t - 6.9) / 0.7));
+      },
+      fin() {
+        escena.remove(amor);
+        mascota.scale.setScalar(talla);
+        postura.forEach(([h, giro]) => h.rotation.copy(giro));
+        empezarFiesta();
+      },
+    });
+    alCambiarFiesta(true);
   }
 
   /**
@@ -1676,6 +1792,8 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
   }
   let alRecibirVisita: (() => void) | null = null;
   const conVisita = (recibir: () => void) => void (alRecibirVisita = recibir);
+  /** Avisa al empezar y al acabar el mimo con su fiesta. */
+  const conFiesta = (avisar: (activa: boolean) => void) => void (alCambiarFiesta = avisar);
 
   /**
    * Las manos cogen la taza, se sopla, se bebe echando la cabeza atrás y se
@@ -1903,7 +2021,7 @@ export function crearMotor(lienzo: HTMLCanvasElement, caminante?: Caminante, cal
 
   const ramaDe = (id: string) => objetos.get(id)?.colocacion?.anclaje.id;
 
-  return { actualizar, localizar, tocar, usar, sentarse, abrirRegalo, despedirSanta, ponerFrases, leyendo, pasarHoja, tocarLibro, textoALaVista, cerrarLibro, conVisita, conTalla, conRegalo, encenderTele, capturar, destruir, girar, acercar, restablecer, lado, ramaDe, info: () => render.info };
+  return { actualizar, localizar, tocar, usar, sentarse, abrirRegalo, despedirSanta, ponerFrases, leyendo, pasarHoja, tocarLibro, textoALaVista, cerrarLibro, conVisita, conFiesta, conTalla, conRegalo, encenderTele, capturar, destruir, girar, acercar, restablecer, lado, ramaDe, info: () => render.info };
 }
 
 export type Motor = ReturnType<typeof crearMotor>;
